@@ -47,6 +47,7 @@ typedef struct  CAN_msg_s_{
 /* CAN remote transmission request */
 ////#define CAN_RTR_DATA          ((uint32_t)0x00000000)  /* Data frame           */
 ////#define CAN_RTR_REMOTE        ((uint32_t)0x00000002)  /* Remote frame         */
+
 ////==============================================
 extern void CAN1_Init (void);
 extern uint8_t  CAN_RxRdy;              /* CAN HW received a message        */
