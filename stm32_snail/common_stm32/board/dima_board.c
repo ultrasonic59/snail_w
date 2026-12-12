@@ -305,10 +305,8 @@ uint32_t id;
  uint32_t mask;
 CAN_Config();
 
-mask= ID_MASK << 21; ///5+16
-
-id=ID_BRD<<21; ///5+16
-
+id=0;
+mask=0;
 CAN_FilterConfig(0,id,mask);
   /* Enable FIFO 0 message pending Interrupt */
   CAN_ITConfig(CAN1, CAN_IT_FMP0, ENABLE);

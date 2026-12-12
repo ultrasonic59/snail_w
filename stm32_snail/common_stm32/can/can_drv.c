@@ -1,4 +1,6 @@
-#include "stdint.h"
+#include <stdint.h>
+#include "tx_api.h"
+
 #include "stm32f2xx.h"
 #include "stm32f2xx_rcc.h"
 #include "stm32f2xx_can.h"
@@ -7,13 +9,18 @@
 #include "can.h"
 #include "snail_can_cmds.h"
 #include "can_cmds.h"
+#include "can_drv.h"
 #include "printk.h"
 ////=======================================================
 ////#define CANx CAN1
 #define MAX_CAN_DATA_LEN 8
+
 extern void put_tst1_pin(uint8_t idat);
 
 ////=======================================================
+TX_QUEUE        can_rx_queue;
+can_msg_t qu_rx_buff[LEN_CAN_RX_BUF];
+
 typedef enum {FAILED = 0, PASSED = !FAILED} TestStatus;
 
 volatile TestStatus TestRx;
@@ -144,7 +151,7 @@ RCC_AHB1PeriphClockCmd(CAN1_GPIO_CLK, ENABLE);
 ///=============================================
 
 can_msg_t       CAN_RxMsg;                  /* CAN message for receiving        */
-
+/*
 #define CAN_RX_QUEUE_CAP  64U
 static can_msg_t CAN_RxQueue[CAN_RX_QUEUE_CAP];
 static volatile uint8_t CAN_RxQueueRd = 0U;
@@ -210,11 +217,11 @@ int CAN_rx_pop(can_msg_t *msg)
   __enable_irq();
   return 1;
 }
-
+*/
 /*----------------------------------------------------------------------------
   write a message to CAN peripheral and transmit it
  *----------------------------------------------------------------------------*/
-void CAN_wrMsg (can_msg_t *msg)  {
+void _CAN_wrMsg_ (can_msg_t *msg)  {
   CanTxMsg tx_msg;
   uint8_t ii;
   uint32_t wait = 100000U;
@@ -236,6 +243,38 @@ void CAN_wrMsg (can_msg_t *msg)  {
 
   CAN_Transmit(CAN1, &tx_msg);
 }
+void CAN_wrMsg (can_msg_t *msg)  {
+
+  CAN1->sTxMailBox[0].TIR  = 0;           /* Reset TIR register               */
+                                          /* Setup identifier information     */
+  if (msg->format == STANDARD_FORMAT) {   /*    Standard ID                   */
+    CAN1->sTxMailBox[0].TIR |= (uint32_t)(msg->id << 21) | CAN_ID_STD;
+  } else {                                /* Extended ID                      */
+    CAN1->sTxMailBox[0].TIR |= (uint32_t)(msg->id <<  3) | CAN_ID_EXT;
+  }
+                                          /* Setup type information           */
+  if (msg->type == DATA_FRAME)  {         /* DATA FRAME                       */
+    CAN1->sTxMailBox[0].TIR |= CAN_RTR_DATA;
+  } else {                                /* REMOTE FRAME                     */
+    CAN1->sTxMailBox[0].TIR |= CAN_RTR_REMOTE;
+  }
+                                          /* Setup data bytes                 */
+  CAN1->sTxMailBox[0].TDLR = (((uint32_t)msg->data[3] << 24) | 
+                              ((uint32_t)msg->data[2] << 16) |
+                              ((uint32_t)msg->data[1] <<  8) | 
+                              ((uint32_t)msg->data[0])        );
+  CAN1->sTxMailBox[0].TDHR = (((uint32_t)msg->data[7] << 24) | 
+                              ((uint32_t)msg->data[6] << 16) |
+                              ((uint32_t)msg->data[5] <<  8) |
+                              ((uint32_t)msg->data[4])        );
+                                          /* Setup length                     */
+  CAN1->sTxMailBox[0].TDTR &= ~CAN_TDT0R_DLC;
+  CAN1->sTxMailBox[0].TDTR |=  (msg->len & CAN_TDT0R_DLC);
+
+  CAN1->IER |= CAN_IER_TMEIE;                 /* enable  TME interrupt        */
+  CAN1->sTxMailBox[0].TIR |=  CAN_TI0R_TXRQ;  /* transmit message             */
+}
+
 
 /*----------------------------------------------------------------------------
   read a message from CAN peripheral and release it
@@ -271,23 +310,49 @@ void CAN_rdMsg (can_msg_t *msg)  {
   CAN1->RF0R |= CAN_RF0R_RFOM0;             /* Release FIFO 0 output mailbox */
 }
 
+volatile uint32_t can_rx_overflow_count = 0;
+volatile uint32_t can_rx_isr_count = 0;
+volatile uint32_t can_rx_q_fail = 0;
+
 void CAN1_RX0_IRQHandler (void)
 {
+UINT        status;
+  
 if (CAN1->RF0R & CAN_RF0R_FMP0)
   {			/* message pending ?              */
   CAN_rdMsg (&CAN_RxMsg);                 /* read the message               */
-  CAN_rx_push_isr(&CAN_RxMsg);
-  can_rx_signal_from_isr();
-        put_tst1_pin(1);
+  can_rx_isr_count++;
+   status = tx_queue_send(&can_rx_queue, &CAN_RxMsg, TX_NO_WAIT);
+   if (status == TX_QUEUE_FULL) {
+         can_rx_overflow_count++;
+         can_rx_q_fail++;
+    } else if (status != TX_SUCCESS) {
+         can_rx_q_fail++;
+    }
+
+///  CAN_rx_push_isr(&CAN_RxMsg);
+///  can_rx_signal_from_isr();
+
+  put_tst1_pin(1);
   }
 }
 void CAN1_RX1_IRQHandler (void)
 {
+UINT        status;
+
 if (CAN1->RF1R & CAN_RF0R_FMP0)
   {			/* message pending ?              */
   CAN_rdMsg (&CAN_RxMsg);                 /* read the message               */
-  CAN_rx_push_isr(&CAN_RxMsg);
-  can_rx_signal_from_isr();
+  can_rx_isr_count++;
+   status = tx_queue_send(&can_rx_queue, &CAN_RxMsg, TX_NO_WAIT);
+   if (status == TX_QUEUE_FULL) {
+         can_rx_overflow_count++;
+         can_rx_q_fail++;
+    } else if (status != TX_SUCCESS) {
+         can_rx_q_fail++;
+    }
+///  CAN_rx_push_isr(&CAN_RxMsg);
+///  can_rx_signal_from_isr();
         put_tst1_pin(1);
   
   }
@@ -336,11 +401,17 @@ void CAN_FilterConfig(uint8_t num,uint32_t id,uint32_t mask)
 void canfilter_init(void)
 {
 uint32_t id;
-uint32_t mask= ID_MASK << 21;
+uint32_t mask = ID_MASK << 21; ///5+16
+uint32_t group;
 
-id=ID_BRD<<21;
-
-CAN_FilterConfig(0,id,mask);
+id = ID_BRD << 21; ///5+16
+/* Банк 0 — свой адрес. Банк 1 — групповой опрос: биты X, Y и Z стоят (0xE0 и 0x1E0). */
+group = ((uint32_t)(AXIS_X | AXIS_Y | AXIS_Z) << 5) << 21;
+CAN_FilterConfig(0, id, mask);
+CAN_FilterConfig(1, group, group);
+printk("\r\nCANflt ax=%x own=%x grp=%x",
+       (unsigned)AXIS_BRD, (unsigned)ID_BRD,
+       (unsigned)((AXIS_X | AXIS_Y | AXIS_Z) << 5));
 }
 ////=============================================================================================
 int can_init( FunctionalState ttcm, FunctionalState abom, FunctionalState awum, FunctionalState nart,
@@ -377,7 +448,7 @@ else
 int _can_init(uint32_t sjw, uint32_t ts1, uint32_t ts2,
 	     uint32_t brp)
 {
-return can_init(DISABLE,DISABLE,DISABLE, ENABLE,
+return can_init(DISABLE,DISABLE,DISABLE, DISABLE,
 	     DISABLE, DISABLE, sjw, ts1, ts2,
 	     brp, _FALSE, _FALSE);
 
@@ -394,7 +465,7 @@ void init_can(void)
 {
 RCC_APB1PeriphClockCmd(CAN1_CLK, ENABLE);
 
-can_init(DISABLE,DISABLE,DISABLE, ENABLE,
+can_init(DISABLE,DISABLE,DISABLE, DISABLE,
 	     DISABLE, DISABLE, CAN_SJW_1tq, CAN_BS1_6tq, CAN_BS2_8tq,
 	     4, _FALSE, _FALSE);
 can_speed(DEF_CAN_BR);

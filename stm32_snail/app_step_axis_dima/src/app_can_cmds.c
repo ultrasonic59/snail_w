@@ -5,6 +5,7 @@
 #include "board.h"
 #include "can.h"
 #include "can_cmds.h"
+#include "can_drv.h"
 #include "printk.h"
 #include "my_misc.h"
 #include "emul_eeprom.h"
@@ -14,7 +15,7 @@ extern uint8_t boot_state;
 extern void put_tst_pin(uint8_t idat);
 extern void put_tst1_pin(uint8_t idat);
 
-extern tx_app_queue_t *can_tx_queue(void);
+///extern tx_app_queue_t *can_tx_queue(void);
 
 #ifndef CAN_LOG_GO_RX
 #define CAN_LOG_GO_RX  1
@@ -49,21 +50,21 @@ if(step_x)
    t_go_cmd.steps=step_x;
    memcpy(send_msg.data,&t_go_cmd,sizeof(go_cmd_t));
    send_msg.id=ID_BRD;
-   tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+   tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
   }
 if(step_y)
   {
    t_go_cmd.steps=step_y;
    memcpy(send_msg.data,&t_go_cmd,sizeof(go_cmd_t));
    send_msg.id=ID_BRD;
-   tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+   tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
   }
 if(step_z)
   {
    t_go_cmd.steps=step_z;
    memcpy(send_msg.data,&t_go_cmd,sizeof(go_cmd_t));
    send_msg.id=ID_BRD;
-   tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+   tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
   }
 
 ////send_msg.data[1]=btst;
@@ -99,7 +100,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_encoder_cmd,sizeof(encoder_cmd_t));
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -120,7 +121,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_encoder_cmd,sizeof(encoder_cmd_t));
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -144,7 +145,8 @@ send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_stat_cmd,sizeof(put_stat_cmd_t));
 send_msg.id=ID_MASTER_CMD;
 put_tst_pin(0U);
-CAN_wrMsg(&send_msg);
+///CAN_wrMsg(&send_msg);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -171,7 +173,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_stat_cmd,sizeof(put_boot_stat_cmd_t));
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -193,7 +195,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,3+sizeof(uint16_t)*t_rd_eeprom_ans->num_dates);
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -209,7 +211,7 @@ send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,3+sizeof(uint8_t)*t_ans->len_dat);
 ///memcpy(send_msg.data,t_can_cmd.data,3+sizeof(uint8_t)*send_msg.len);
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 return 0;
 }
 
@@ -225,7 +227,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,3);
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -246,7 +248,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_ack,sizeof(put_ack_t));
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -266,7 +268,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,5+sizeof(uint16_t));
 send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
 }
@@ -325,6 +327,23 @@ if(t_wr_eeprom_req->num_dates==2)
 }
 
 static uint8_t prev_state=0xff;
+
+void can_send_own_stat(void)
+{
+  uint8_t tmp;
+
+  put_tst_pin(1U);
+  put_tst1_pin(0);
+  tmp = get_conc_n();
+  tmp <<= 4;
+  cur_state &= ~CONC_MASK;
+  cur_state |= tmp;
+  put_can_cmd_stat(cur_state, curr_coord);
+  if (prev_state != cur_state) {
+    prev_state = cur_state;
+  }
+}
+
 int obr_can_cmd(uint8_t *data)
 {
 ////uint8_t tmp;
@@ -346,20 +365,7 @@ switch(data[0]) {
         }
         break;
       case GET_STAT_CMD:
-        {
-        uint8_t tmp;
-        put_tst_pin(1U);
-        put_tst1_pin(0);
-       tmp=get_conc_n();
-        tmp<<=4;
-        cur_state&= ~CONC_MASK;
-        cur_state |= tmp;
-        put_can_cmd_stat(cur_state,curr_coord);
-        ///put_can_cmd_encoder(resiv_enc);
-        if(prev_state!=cur_state){
-         prev_state=cur_state;
-        }
-         }
+        can_send_own_stat();
         break;
       case GET_ENCODER_CMD:
         {

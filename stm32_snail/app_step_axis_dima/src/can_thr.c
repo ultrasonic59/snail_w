@@ -2,7 +2,7 @@
 #include "tx_api.h"
 #include "threadx_app.h"
 
-#include "can.h"
+#include "can_drv.h"
 #include "can_cmds.h"
 #include "board.h"
 #include "printk.h"
@@ -13,9 +13,9 @@ extern uint16_t curr_enc;
 extern int32_t enc_obor;
 extern uint16_t enc_offs;
 
-static tx_app_queue_t *queu_to_send;
-static TX_SEMAPHORE can_rx_sem;
-static UCHAR can_rx_sem_ready = 0U;
+tx_app_queue_t *queu_to_send;
+///static TX_SEMAPHORE can_rx_sem;
+///static UCHAR can_rx_sem_ready = 0U;
 
 volatile uint8_t can_go_step_done = 0;
 
@@ -29,14 +29,14 @@ static volatile uint8_t go_idle_armed = 0U;
 static ULONG go_idle_arm_tick = 0U;
 
 void can_motion_done_if_pending(void);
-
+/*
 void can_rx_signal_from_isr(void)
 {
   if (can_rx_sem_ready) {
     tx_semaphore_put(&can_rx_sem);
   }
 }
-
+*/
 static void go_chain_reset(void)
 {
   UINT interrupt_save;
@@ -321,22 +321,76 @@ switch(i_data->num_par)
    }
 return 0;
 }
+/*
 static int can_rx_snapshot(can_msg_t *dst)
 {
   return CAN_rx_pop(dst);
+}
+*/
+static int can_rx_accept(const can_msg_t *rx)
+{
+  uint32_t axis_id;
+  uint8_t cmd;
+
+  if (rx->len == 0U) {
+    return 0;
+  }
+  cmd = rx->data[0];
+  /* Групповой опрос приходит одним кадром на все оси.
+     Отвечает каждая плата, как в старой прошивке. */
+  if (cmd == GET_STAT_CMD || cmd == CHECK_CONN || cmd == GET_BOOT_STAT) {
+    return 1;
+  }
+  axis_id = rx->id & (uint32_t)ID_MASK;
+  if ((axis_id & (uint32_t)ID_BRD) != 0U) {
+    return 1;
+  }
+  return (axis_id == 0U) ? 1 : 0;
+}
+
+extern volatile uint32_t can_rx_overflow_count;
+extern volatile uint32_t can_rx_isr_count;
+extern volatile uint32_t can_rx_q_fail;
+
+static void can_log_group(const can_msg_t *rx, int accept)
+{
+  uint8_t cmd;
+
+  cmd = (rx->len > 0U) ? rx->data[0] : 0U;
+  if (cmd != GET_STAT_CMD && cmd != CHECK_CONN && cmd != GET_BOOT_STAT) {
+    return;
+  }
+  printk("\r\nCANrx ax=%x id=%x cmd=%x %s",
+         (unsigned)AXIS_BRD,
+         (unsigned)rx->id,
+         (unsigned)cmd,
+         accept ? "obr" : "drop");
 }
 
 void can_rsv_task( void *pvParameters )
 {
 can_msg_t rx;
+UINT status;
+int accept;
 (void)pvParameters;
 printk("\r\ncan_rsv_task %s %s", __DATE__, __TIME__);
-if (tx_semaphore_create(&can_rx_sem, "can_rx_sem", 0U) == TX_SUCCESS) {
-  can_rx_sem_ready = 1U;
-}
+///if (tx_semaphore_create(&can_rx_sem, "can_rx_sem", 0U) == TX_SUCCESS) {
+///  can_rx_sem_ready = 1U;
+///}
  for(;;)
   {
   can_motion_done_if_pending();
+  status = tx_queue_receive(&can_rx_queue, &rx, TX_WAIT_FOREVER);
+        if (status == TX_SUCCESS) {
+        accept = can_rx_accept(&rx);
+        can_log_group(&rx, accept);
+        if (accept) {
+        obr_can_cmd(rx.data);
+        }
+///            process_can_frame(&frame);
+        }
+  
+/*  
   if (can_rx_snapshot(&rx)) {
     do {
       obr_can_cmd(rx.data);
@@ -344,12 +398,15 @@ if (tx_semaphore_create(&can_rx_sem, "can_rx_sem", 0U) == TX_SUCCESS) {
   } else {
     tx_semaphore_get(&can_rx_sem, 1U);
   }
+*/  
   }
 }
 
 void can_send_thread(void* pp)
 {
 can_msg_t  snd_msg;
+static uint32_t qfail_seen;
+static uint32_t ovf_seen;
 
 (void)pp;
 printk("\n\r can_send_thread");
@@ -360,13 +417,31 @@ if (tx_app_queue_create(&queu_to_send, sizeof(can_msg_t), CAN_MAX_LEN_QUEU) != T
 for(;;)
   {
   can_motion_done_if_pending();
+  if (can_rx_q_fail != qfail_seen || can_rx_overflow_count != ovf_seen) {
+    qfail_seen = can_rx_q_fail;
+    ovf_seen = can_rx_overflow_count;
+    printk("\r\nCANq ax=%x isr=%u ovf=%u qfail=%u",
+           (unsigned)AXIS_BRD,
+           (unsigned)can_rx_isr_count,
+           (unsigned)ovf_seen,
+           (unsigned)qfail_seen);
+  }
   if (tx_app_queue_receive(queu_to_send, &snd_msg, 1U) == TX_SUCCESS) {
+    if (snd_msg.len > 0U &&
+        (snd_msg.data[0] == PUT_STAT_CMD || snd_msg.data[0] == PUT_ACK)) {
+      printk("\r\nCANtx ax=%x id=%x cmd=%x b1=%x",
+             (unsigned)AXIS_BRD,
+             (unsigned)snd_msg.id,
+             (unsigned)snd_msg.data[0],
+             (unsigned)((snd_msg.len > 1U) ? snd_msg.data[1] : 0U));
+    }
     CAN_wrMsg (&snd_msg);
   }
   }
 }
-
+/*
 tx_app_queue_t *can_tx_queue(void)
 {
   return queu_to_send;
 }
+*/

@@ -391,7 +391,7 @@ static void st_can_rx_process_msg(const can_msg_t *msg)
 {
   uint8_t idx;
 
-  if (msg->format != STANDARD_FORMAT || msg->id != ID_MASTER_CMD) {
+  if (msg->format != STANDARD_FORMAT || (msg->id & ID_MASTER_CMD) == 0U) {
     return;
   }
 

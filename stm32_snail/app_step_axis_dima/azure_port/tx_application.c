@@ -5,6 +5,7 @@
 #include "printk.h"
 #include "emul_eeprom.h"
 #include "hdlc.h"
+#include "can_drv.h"
 
 #define VERS "snail_axis_v1.2.3"
 
@@ -44,6 +45,7 @@ static VOID can_rsv_thread_entry(ULONG param)
 void tx_application_define(void *first_unused_memory)
 {
   UINT status;
+  ULONG msg_size_words;
   uint16_t tmp = 0;
 
   (void)first_unused_memory;
@@ -76,7 +78,18 @@ void tx_application_define(void *first_unused_memory)
 
   hdlc_init(&g_hdlc);
   NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
+  
+  msg_size_words = (sizeof(can_msg_t) + sizeof(ULONG) - 1) / sizeof(ULONG);
+  status = tx_queue_create(
+        &can_rx_queue,
+        "CAN rx_Queue",
+        msg_size_words,
+        qu_rx_buff,
+        sizeof(qu_rx_buff)
+    );
+ printk("\r\n can_rx_queue[%u]", (unsigned)status);
 
+  
   can_send_thread_handle = &can_send_tx_thread;
 
   status = tx_app_thread_create(&motor_tx_thread, "motor_task", motor_thread_entry, 0U,

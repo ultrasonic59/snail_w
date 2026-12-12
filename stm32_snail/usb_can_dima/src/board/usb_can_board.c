@@ -345,9 +345,10 @@ void hw_board_init(void)
 {
 uint32_t id;
  uint32_t mask;
-mask= ID_MASK << 21; ///5+16
-
-id=ID_MASTER_CMD<<21; ///5+16
+/* Принимать все id. Маска ID_MASK оставляла только кадры с битом мастера,
+   и на групповой опрос адаптер видел один ответ. */
+id=0;
+mask=0;
   
 NVIC_PriorityGroupConfig( NVIC_PriorityGroup_4 );
 init_gpio();

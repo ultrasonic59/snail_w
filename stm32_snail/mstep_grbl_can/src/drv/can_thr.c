@@ -51,17 +51,11 @@ void st_can_master_service_rx(void)
 {
   can_msg_t rx;
 
-  tx_app_critical_enter();
-  if (!CAN_RxRdy) {
-    tx_app_critical_exit();
-    return;
+  while (can_master_rx_pop(&rx)) {
+    CAN_RxRdy = 0;
+    can_master_rx_print(&rx);
+    st_can_on_master_rx(&rx);
   }
-  CAN_RxRdy = 0;
-  memcpy(&rx, &CAN_RxMsg, sizeof(rx));
-  tx_app_critical_exit();
-
-  can_master_rx_print(&rx);
-  st_can_on_master_rx(&rx);
 }
 
 void can_master_rx_signal_from_isr(void)

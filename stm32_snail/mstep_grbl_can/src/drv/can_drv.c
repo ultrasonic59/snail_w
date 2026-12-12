@@ -13,7 +13,47 @@ uint8_t  CAN_TxRdy = 0;
 uint8_t  CAN_RxRdy = 0;
 can_msg_t CAN_RxMsg;
 
+#define CAN_MASTER_RX_CAP  16U
+static can_msg_t can_master_rx_q[CAN_MASTER_RX_CAP];
+static volatile uint8_t can_master_rx_rd;
+static volatile uint8_t can_master_rx_wr;
+
 extern void can_master_rx_signal_from_isr(void);
+
+static void can_master_rx_push_isr(const can_msg_t *msg)
+{
+  uint8_t wr = can_master_rx_wr;
+  uint8_t next = (uint8_t)(wr + 1U);
+
+  if (next >= CAN_MASTER_RX_CAP) {
+    next = 0U;
+  }
+  if (next == can_master_rx_rd) {
+    return;
+  }
+  can_master_rx_q[wr] = *msg;
+  can_master_rx_wr = next;
+}
+
+int can_master_rx_pop(can_msg_t *msg)
+{
+  uint8_t rd;
+
+  __disable_irq();
+  rd = can_master_rx_rd;
+  if (rd == can_master_rx_wr) {
+    __enable_irq();
+    return 0;
+  }
+  *msg = can_master_rx_q[rd];
+  rd = (uint8_t)(rd + 1U);
+  if (rd >= CAN_MASTER_RX_CAP) {
+    rd = 0U;
+  }
+  can_master_rx_rd = rd;
+  __enable_irq();
+  return 1;
+}
 
 static can_br_coef_t can_br_coef_tab[] = {
   {150, CAN_BS1_15tq, CAN_BS2_5tq},
@@ -186,8 +226,9 @@ void CAN_wrMsg(can_msg_t *msg)
 
 void CAN1_RX0_IRQHandler(void)
 {
-  if (CAN1->RF0R & CAN_RF0R_FMP0) {
+  while (CAN1->RF0R & CAN_RF0R_FMP0) {
     CAN_rdMsg(&CAN_RxMsg);
+    can_master_rx_push_isr(&CAN_RxMsg);
     CAN_RxRdy = 1;
     can_master_rx_signal_from_isr();
   }
