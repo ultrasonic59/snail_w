@@ -360,6 +360,10 @@ static void can_log_group(const can_msg_t *rx, int accept)
   if (cmd != GET_STAT_CMD && cmd != CHECK_CONN && cmd != GET_BOOT_STAT) {
     return;
   }
+  /* Групповой id 0xE0 и 0x1E0 в UART не печатаем. */
+  if ((rx->id & 0xE0U) == 0xE0U) {
+    return;
+  }
   printk("\r\nCANrx ax=%x id=%x cmd=%x %s",
          (unsigned)AXIS_BRD,
          (unsigned)rx->id,
@@ -428,6 +432,7 @@ for(;;)
   }
   if (tx_app_queue_receive(queu_to_send, &snd_msg, 1U) == TX_SUCCESS) {
     if (snd_msg.len > 0U &&
+        snd_msg.id != ID_MASTER_CMD &&
         (snd_msg.data[0] == PUT_STAT_CMD || snd_msg.data[0] == PUT_ACK)) {
       printk("\r\nCANtx ax=%x id=%x cmd=%x b1=%x",
              (unsigned)AXIS_BRD,

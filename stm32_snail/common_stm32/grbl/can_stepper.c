@@ -223,6 +223,9 @@ static void can_send_axis_go(uint8_t axis, uint8_t dirs, uint16_t step_per, uint
 
   id = (uint16_t)((1U << axis) << 5);
   dirs = st_can_go_dirs_for_axis(axis, dirs);
+  printk("\r\nCAN GO # axis=%u id=0x%X dirs=0x%02X step_per=%u steps=%lu",
+          (unsigned)axis, (unsigned)id, dirs,
+         (unsigned)step_per, (unsigned long)steps);
 
 #ifdef CAN_SEND_DEBUG
   can_send_count++;
@@ -742,6 +745,60 @@ static uint16_t st_can_step_per_batch_key_ex(uint16_t step_per, uint16_t quant)
   return (uint16_t)key;
 }
 
+/* Accel slices are ready before the cruise total is known. Sending them
+   immediately starts the motor; it then stops while the cruise GO is still
+   being accumulated. Hold every GO of the block and emit them in one burst. */
+#define CAN_DEFER_GO_CAP  48U
+
+typedef struct {
+  uint8_t dirs;
+  uint8_t move_mask;
+  uint16_t step_per;
+  uint32_t steps[N_AXIS];
+} can_defer_go_t;
+
+static can_defer_go_t can_defer_go[CAN_DEFER_GO_CAP];
+static uint8_t can_defer_n;
+
+static void st_can_defer_transmit(void)
+{
+  uint8_t n;
+  uint8_t i;
+
+  n = can_defer_n;
+  can_defer_n = 0U;
+  for (i = 0; i < n; i++) {
+    can_defer_go_t *go = &can_defer_go[i];
+    uint8_t idx;
+
+    for (idx = 0; idx < N_AXIS; idx++) {
+      if ((go->move_mask & st_can_axis_bit(idx)) == 0U || go->steps[idx] == 0U) {
+        continue;
+      }
+      st_can_axis_state[idx] = ST_CAN_STATE_MOVE;
+      can_send_axis_go(idx, go->dirs, go->step_per, go->steps[idx]);
+    }
+  }
+}
+
+static void st_can_defer_push(uint8_t dirs, uint16_t step_per, uint8_t move_mask,
+                              const uint32_t axis_steps[N_AXIS])
+{
+  can_defer_go_t *go;
+  uint8_t idx;
+
+  if (can_defer_n >= CAN_DEFER_GO_CAP) {
+    st_can_defer_transmit();
+  }
+  go = &can_defer_go[can_defer_n++];
+  go->dirs = dirs;
+  go->move_mask = move_mask;
+  go->step_per = step_per;
+  for (idx = 0; idx < N_AXIS; idx++) {
+    go->steps[idx] = axis_steps[idx];
+  }
+}
+
 static void st_send_segment_can(uint8_t dirs, uint16_t step_per,
                                 const uint32_t axis_steps[N_AXIS], uint8_t wait_done)
 {
@@ -768,29 +825,12 @@ static void st_send_segment_can(uint8_t dirs, uint16_t step_per,
 
 #ifdef CAN_SEGMENT_WAIT
 #ifndef CAN_SEND_DEBUG
-#if CAN_PIPELINE_GO
-  {
-    uint8_t send_mask = move_mask;
-
-    send_mask = st_can_filter_move_mask(send_mask);
-    st_can_go_ack_mask &= (uint8_t)~send_mask;
-    st_can_send_go_fire(move_mask, dirs, step_per, axis_steps);
-#if CAN_PIPELINE_WAIT_ACK
-    st_can_wait_go_ack(move_mask);
-#endif
-    if (!wait_done) {
-      st_can_yield_ms();
-    }
-    if (wait_done) {
-      st_can_wait_axes_move_done(move_mask, step_per, max_steps);
-    }
-  }
-#else
-  st_can_send_go_with_retry(move_mask, dirs, step_per, axis_steps);
+  st_can_defer_push(dirs, step_per, move_mask, axis_steps);
   if (wait_done) {
+    st_can_defer_transmit();
     st_can_wait_axes_move_done(move_mask, step_per, max_steps);
   }
-#endif
+  return;
 #else
   for (idx = 0; idx < N_AXIS; idx++) {
     if (move_mask & st_can_axis_bit(idx)) {
@@ -941,14 +981,22 @@ static float st_can_mm_min_for_step_per(float steps_per_mm, uint16_t step_per)
 
 static uint16_t st_can_cap_accel_slow_start(uint16_t step_per)
 {
-  uint32_t slow_limit = (uint32_t)CAN_STEP_PER_RAMP_START_MAX;
+  uint32_t slow_limit;
+  uint32_t cruise = (uint32_t)can_batch_target_cruise_per;
 
-  if (can_batch_target_cruise_per != 0U) {
-    uint32_t cruise_limit = (uint32_t)can_batch_target_cruise_per *
-                            (uint32_t)CAN_STEP_PER_RAMP_START_RATIO;
-
-    if (cruise_limit < slow_limit) {
-      slow_limit = cruise_limit;
+  /* Slowest start is RATIO times the cruise period. CAN_STEP_PER_RAMP_START_MAX
+     is a fast-move cap (small period). It must not pull a slow feed under cruise,
+     or the ramp is faster than the feed and disappears. */
+  if (cruise == 0U) {
+    cruise = (uint32_t)can_batch_cruise_step_per;
+  }
+  if (cruise == 0U) {
+    slow_limit = (uint32_t)CAN_STEP_PER_RAMP_START_MAX;
+  } else {
+    slow_limit = cruise * (uint32_t)CAN_STEP_PER_RAMP_START_RATIO;
+    if ((uint32_t)CAN_STEP_PER_RAMP_START_MAX > cruise &&
+        (uint32_t)CAN_STEP_PER_RAMP_START_MAX < slow_limit) {
+      slow_limit = (uint32_t)CAN_STEP_PER_RAMP_START_MAX;
     }
   }
   if (slow_limit > 65535U) {
@@ -958,6 +1006,44 @@ static uint16_t st_can_cap_accel_slow_start(uint16_t step_per)
     return (uint16_t)slow_limit;
   }
   return step_per;
+}
+
+/* Planner accel at a low feed can finish in a fraction of a step, so every
+   GO goes out at cruise. Stretch the CAN profile until accel and decel are
+   at least CAN_BATCH_MIN_STEPS_ACCEL steps, without making a real ramp softer
+   and without eating more than half the block. */
+static float st_can_accel_with_ramp(float block_accel, float entry_sqr, float nominal_sqr,
+                                    float exit_sqr, float millimeters, float steps_per_mm)
+{
+  float d_floor;
+  float half;
+  float dv;
+  float a_lim;
+
+  if (block_accel <= 0.0f || steps_per_mm <= 0.0f || millimeters <= 0.0f) {
+    return block_accel;
+  }
+  /* Longer than one batch so the speed curve has several slices to glide through. */
+  d_floor = 64.0f / steps_per_mm;
+  half = millimeters * 0.5f;
+  if (d_floor > half) {
+    d_floor = half;
+  }
+  if (d_floor <= 0.0f) {
+    return block_accel;
+  }
+  dv = nominal_sqr - entry_sqr;
+  if ((nominal_sqr - exit_sqr) > dv) {
+    dv = nominal_sqr - exit_sqr;
+  }
+  if (dv <= 0.0f) {
+    return block_accel;
+  }
+  a_lim = dv / (2.0f * d_floor);
+  if (a_lim < block_accel) {
+    return a_lim;
+  }
+  return block_accel;
 }
 
 static void st_can_cap_prep_profile(plan_block_t *pb, st_prep_t *prep_p, float steps_per_mm,
@@ -1035,6 +1121,9 @@ static void st_can_cap_prep_profile(plan_block_t *pb, st_prep_t *prep_p, float s
   }
 }
 
+/* Steps per accel/decel GO. The ramp itself stays CAN_BATCH_MIN_STEPS_ACCEL long. */
+#define CAN_RAMP_CMD_STEPS  4U
+
 #if !CAN_BATCH_ZONE_ONLY
 static uint8_t st_can_batch_key_change_flush(uint8_t seg_zone, uint16_t seg_key)
 {
@@ -1042,11 +1131,9 @@ static uint8_t st_can_batch_key_change_flush(uint8_t seg_zone, uint16_t seg_key)
     return 0U;
   }
   if (can_batch_ramp_type == RAMP_ACCEL && seg_key < can_batch_step_per) {
-#if CAN_BATCH_MIN_STEPS_ACCEL > 0U
-    if (st_can_batch_max_axis_steps() < (uint32_t)CAN_BATCH_MIN_STEPS_ACCEL) {
+    if (st_can_batch_max_axis_steps() < (uint32_t)CAN_RAMP_CMD_STEPS) {
       return 0U;
     }
-#endif
 #if CAN_STEP_PER_RAMP_HYST > 0U
     if (((uint32_t)can_batch_step_per - (uint32_t)seg_key) < (uint32_t)CAN_STEP_PER_RAMP_HYST) {
       return 0U;
@@ -1055,11 +1142,9 @@ static uint8_t st_can_batch_key_change_flush(uint8_t seg_zone, uint16_t seg_key)
     return 1U;
   }
   if (can_batch_ramp_type == RAMP_DECEL && seg_key > can_batch_step_per) {
-#if CAN_BATCH_MIN_STEPS_DECEL > 0U
-    if (st_can_batch_max_axis_steps() < (uint32_t)CAN_BATCH_MIN_STEPS_DECEL) {
+    if (st_can_batch_max_axis_steps() < (uint32_t)CAN_RAMP_CMD_STEPS) {
       return 0U;
     }
-#endif
 #if CAN_STEP_PER_RAMP_HYST > 0U
     if (((uint32_t)seg_key - (uint32_t)can_batch_step_per) < (uint32_t)CAN_STEP_PER_RAMP_HYST) {
       return 0U;
@@ -1075,6 +1160,24 @@ static uint8_t st_can_batch_key_change_flush(uint8_t seg_zone, uint16_t seg_key)
   return 0U;
 }
 #endif
+
+/* Partial-step rate correction tags the first few cruise segments with a
+   slower period than the real feed. Absorb them into the following cruise
+   key instead of emitting a 1-step GO or painting the whole chunk with it. */
+static uint8_t st_can_batch_absorb_cruise(uint16_t seg_key, uint8_t seg_zone)
+{
+  if (seg_zone != RAMP_CRUISE) {
+    return 0U;
+  }
+  if (st_can_batch_max_axis_steps() > (uint32_t)CAN_BATCH_MIN_STEPS_ACCEL) {
+    return 0U;
+  }
+  can_batch_ramp_type = RAMP_CRUISE;
+  can_batch_step_per = seg_key;
+  can_batch_step_per_max = seg_key;
+  can_batch_cruise_step_per = seg_key;
+  return 1U;
+}
 
 static uint8_t st_can_batch_need_flush(uint8_t seg_dirs, uint8_t seg_block_index)
 {
@@ -1172,8 +1275,10 @@ static uint8_t st_can_batch_ramp_wait(uint8_t base_wait)
 #else
 static uint8_t st_can_batch_ramp_wait(uint8_t base_wait)
 {
+  /* Axis queues GO while the step timer is running and chains in the step ISR.
+     Waiting for motion-done here stops the motor between accel/decel commands. */
   (void)base_wait;
-  return 1U;
+  return 0U;
 }
 #endif
 
@@ -1234,8 +1339,20 @@ static void st_can_batch_flush(uint8_t wait_done)
 
   step_per = st_can_batch_send_step_per();
   if (can_batch_ramp_type == RAMP_ACCEL) {
+    /* Target is the speed at the end of this slice. The axis glides to it. */
+    if (can_batch_step_per_max != 0U && can_batch_step_per_max < step_per) {
+      step_per = can_batch_step_per_max;
+    }
     if (can_batch_target_cruise_per != 0U && step_per < can_batch_target_cruise_per) {
       step_per = can_batch_target_cruise_per;
+    }
+    if (can_batch_cruise_step_per != 0U && step_per < can_batch_cruise_step_per) {
+      step_per = can_batch_cruise_step_per;
+    }
+    step_per = st_can_cap_accel_slow_start(step_per);
+  } else if (can_batch_ramp_type == RAMP_DECEL) {
+    if (can_batch_step_per_max > step_per) {
+      step_per = can_batch_step_per_max;
     }
     if (can_batch_cruise_step_per != 0U && step_per < can_batch_cruise_step_per) {
       step_per = can_batch_cruise_step_per;
@@ -1378,6 +1495,13 @@ static void st_execute_can_segments(void)
           seg_key = can_batch_step_per;
         }
       }
+      if (seg_zone == RAMP_ACCEL || seg_zone == RAMP_DECEL) {
+        seg_key = st_can_cap_accel_slow_start(seg_key);
+        if (can_batch_target_cruise_per != 0U &&
+            seg_key < can_batch_target_cruise_per) {
+          seg_key = can_batch_target_cruise_per;
+        }
+      }
 
       if (can_batch_active) {
         if (st_can_batch_need_flush(seg_dirs, seg_block_index)) {
@@ -1394,7 +1518,13 @@ static void st_execute_can_segments(void)
 #endif
 #if !CAN_BATCH_ZONE_ONLY
         } else if (seg_key != can_batch_step_per) {
-          if (seg_zone == RAMP_DECEL && seg_key < can_batch_step_per) {
+          if (seg_zone == RAMP_CRUISE && can_batch_ramp_type == RAMP_CRUISE) {
+            /* Whole cruise zone is one GO. Keep the feed period. */
+            if (can_batch_cruise_step_per != 0U) {
+              can_batch_step_per = can_batch_cruise_step_per;
+              can_batch_step_per_max = can_batch_cruise_step_per;
+            }
+          } else if (seg_zone == RAMP_DECEL && seg_key < can_batch_step_per) {
             /* ignore faster keys while slowing down */
           } else if (st_can_batch_key_change_flush(seg_zone, seg_key)) {
             do_flush = 1U;
@@ -1456,12 +1586,17 @@ static void st_execute_can_segments(void)
 
   if (segment_buffer_head == segment_buffer_tail) {
 #if !CAN_BATCH_ZONE_ONLY
-    if (can_batch_active && st_can_batch_max_axis_steps() > 0U) {
+    /* Do not cut the profile on a buffer refill. Accel/decel split on period
+       change inside the loop; cruise flushes once, when decel starts or the
+       block ends. */
+    if (can_batch_active && st_can_batch_max_axis_steps() > 0U &&
+        st_can_planner_starved()) {
       st_can_batch_flush(st_can_batch_ramp_wait(0U));
     }
 #endif
     if (st_can_planner_starved()) {
       st_can_batch_flush_if_pending();
+      st_can_defer_transmit();
       can_batch_block_index = 0xFFU;
       can_batch_target_cruise_per = 0U;
       memset(can_batch_sent_steps, 0, sizeof(can_batch_sent_steps));
@@ -1490,8 +1625,17 @@ static void st_execute_can_segments(void)
    Currently, the segment buffer conservatively holds roughly up to 40-50 msec of steps.
    NOTE: Computation units are in steps, millimeters, and minutes.
 */
+static uint8_t st_prep_busy;
+
 void st_prep_buffer()
 {
+  /* GO wait calls protocol_execute_realtime(), which calls st_prep_buffer()
+     again. A nested prep rewrites the segment profile mid-move. */
+  if (st_prep_busy) {
+    return;
+  }
+  st_prep_busy = 1U;
+
   if (bit_istrue(sys.step_control,STEP_CONTROL_END_MOTION)) {
     goto can_execute_exit;
   }
@@ -1623,6 +1767,17 @@ void st_prep_buffer()
 
         nominal_speed = plan_compute_profile_nominal_speed(pl_block);
 				float nominal_speed_sqr = nominal_speed*nominal_speed;
+        {
+          float spmm = 0.0f;
+
+          if (pl_block->millimeters > 0.0f) {
+            spmm = (float)pl_block->step_event_count / pl_block->millimeters;
+          }
+          st_can_block_accel = st_can_accel_with_ramp(st_can_block_accel,
+              pl_block->entry_speed_sqr, nominal_speed_sqr, exit_speed_sqr,
+              pl_block->millimeters, spmm);
+          inv_2_accel = 0.5f / st_can_block_accel;
+        }
 				float intersect_distance =
 								0.5*(pl_block->millimeters+inv_2_accel*(pl_block->entry_speed_sqr-exit_speed_sqr));
 
@@ -1928,6 +2083,7 @@ void st_prep_buffer()
 
 can_execute_exit:
   st_execute_can_segments();
+  st_prep_busy = 0U;
 }
 
 void st_update_plan_block_parameters()

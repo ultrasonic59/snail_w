@@ -430,7 +430,7 @@
 // Pipeline: send GO without blocking on motion-done between batches (ACK is still waited).
 // Set 0 to also wait for PUT_ACK with per-axis retry before each GO.
 #ifndef CAN_PIPELINE_GO
-#define CAN_PIPELINE_GO  1
+#define CAN_PIPELINE_GO  0
 #endif
 
 // After each GO in pipeline mode, wait until slave PUT_ACK (command received/queued).

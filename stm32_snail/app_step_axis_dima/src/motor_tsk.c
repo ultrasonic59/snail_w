@@ -394,30 +394,43 @@ static struct {
   uint16_t active_per;
 } mot_ramp;
 
-static uint16_t mot_ramp_pick_steps(uint16_t from, uint16_t to, uint32_t move_steps,
-                                    uint8_t enforce_min16)
+/* Short GO (accel/decel slice): glide over every step.
+   Long GO (cruise): only ease into the new period, then hold it. */
+static uint16_t mot_ramp_span(uint32_t move_steps)
 {
-  uint32_t delta;
-  uint32_t steps;
-
-  if (from == to || move_steps == 0U) {
+  if (move_steps == 0U) {
     return 0U;
   }
-  delta = (from > to) ? (uint32_t)(from - to) : (uint32_t)(to - from);
-  steps = (uint32_t)MOT_PER_RAMP_STEPS;
-  if (delta > (uint32_t)MOT_PER_RAMP_DELTA_REF) {
-    steps = (delta * (uint32_t)MOT_PER_RAMP_STEPS) / (uint32_t)MOT_PER_RAMP_DELTA_REF;
+  if (move_steps <= 48U) {
+    return (uint16_t)move_steps;
   }
-  if (steps > (uint32_t)MOT_PER_RAMP_STEPS_MAX) {
-    steps = (uint32_t)MOT_PER_RAMP_STEPS_MAX;
+  if (move_steps > 16U) {
+    return 16U;
   }
-  if (steps > move_steps) {
-    steps = move_steps;
+  return (uint16_t)move_steps;
+}
+
+static uint16_t mot_ramp_rate_per(uint16_t done)
+{
+  uint32_t v0;
+  uint32_t v1;
+  uint32_t v;
+
+  if (mot_ramp.ramp_steps == 0U || done >= mot_ramp.ramp_steps) {
+    return mot_ramp.end_per;
   }
-  if (enforce_min16 && steps < 16U && move_steps >= 16U) {
-    steps = 16U;
+  if (mot_ramp.start_per == 0U || mot_ramp.end_per == 0U) {
+    return mot_ramp.end_per;
   }
-  return (uint16_t)steps;
+  /* Linear step-rate, not linear period: constant acceleration inside the slice. */
+  v0 = (1UL << 20) / (uint32_t)mot_ramp.start_per;
+  v1 = (1UL << 20) / (uint32_t)mot_ramp.end_per;
+  v = (uint32_t)((int32_t)v0 +
+                 ((int32_t)v1 - (int32_t)v0) * (int32_t)done / (int32_t)mot_ramp.ramp_steps);
+  if (v == 0U) {
+    return mot_ramp.end_per;
+  }
+  return mot_clamp_per((uint16_t)((1UL << 20) / v));
 }
 
 static void mot_ramp_begin_chain(uint16_t target_per, uint32_t move_steps)
@@ -433,11 +446,8 @@ static void mot_ramp_begin_chain(uint16_t target_per, uint32_t move_steps)
   }
   mot_ramp.start_per = from;
   mot_ramp.end_per = to;
-  steps = mot_ramp_pick_steps(from, to, move_steps, 0U);
-  if (steps > (uint16_t)MOT_PER_RAMP_CHAIN_STEPS) {
-    steps = (uint16_t)MOT_PER_RAMP_CHAIN_STEPS;
-  }
-  if (from == to || steps == 0U) {
+  steps = (from == to) ? 0U : mot_ramp_span(move_steps);
+  if (steps == 0U) {
     mot_ramp.ramp_steps = 0U;
     mot_ramp.ramp_left = 0U;
     mot_ramp.active_per = to;
@@ -459,10 +469,20 @@ static void mot_ramp_begin(uint16_t target_per, uint32_t move_steps)
   if (from < MIN_PER) {
     from = MIN_PER;
   }
+  /* Idle sentinel is MAX_PER. Starting the slew there crawls, then jumps.
+     Begin at 3x the commanded period and glide to it. */
+  if (from >= MAX_PER) {
+    uint32_t slow = (uint32_t)to * 3U;
+
+    if (slow > 65535U) {
+      slow = 65535U;
+    }
+    from = (uint16_t)slow;
+  }
   mot_ramp.start_per = from;
   mot_ramp.end_per = to;
-  steps = mot_ramp_pick_steps(from, to, move_steps, 1U);
-  if (from == to || steps == 0U) {
+  steps = (from == to) ? 0U : mot_ramp_span(move_steps);
+  if (steps == 0U) {
     mot_ramp.ramp_steps = 0U;
     mot_ramp.ramp_left = 0U;
     mot_ramp.active_per = to;
@@ -478,7 +498,6 @@ static void mot_ramp_begin(uint16_t target_per, uint32_t move_steps)
 static void mot_ramp_on_step(void)
 {
   uint16_t done;
-  int32_t delta;
   uint16_t per;
 
   if (mot_ramp.ramp_left == 0U) {
@@ -486,10 +505,7 @@ static void mot_ramp_on_step(void)
   }
   mot_ramp.ramp_left--;
   done = (uint16_t)(mot_ramp.ramp_steps - mot_ramp.ramp_left);
-  delta = (int32_t)mot_ramp.end_per - (int32_t)mot_ramp.start_per;
-  per = (uint16_t)((int32_t)mot_ramp.start_per +
-                   (delta * (int32_t)done) / (int32_t)mot_ramp.ramp_steps);
-  per = mot_clamp_per(per);
+  per = mot_ramp_rate_per(done);
   mot_ramp.active_per = per;
   set_mot_per_hw(per);
   if (mot_ramp.ramp_left == 0U) {
@@ -637,7 +653,7 @@ NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
 NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
 NVIC_Init(&NVIC_InitStructure);
 
-mot_ramp.active_per = MIN_PER;
+mot_ramp.active_per = MAX_PER;
 mot_ramp.ramp_left = 0U;
 }
 
