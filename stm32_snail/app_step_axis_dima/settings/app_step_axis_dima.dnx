@@ -13,7 +13,7 @@
         <MemConfigValue>C:\iar\ewarm-9.60.2\arm\config\debugger\ST\STM32F205RB.ddf</MemConfigValue>
     </PlDriver>
     <DebugChecksum>
-        <Checksum>3409673596</Checksum>
+        <Checksum>4037349222</Checksum>
     </DebugChecksum>
     <Exceptions>
         <StopOnUncaught>_ 0</StopOnUncaught>
@@ -69,7 +69,7 @@
         <EnforceMemoryConfiguration>1</EnforceMemoryConfiguration>
     </ArmDriver>
     <Jet>
-        <JetConnSerialNo>CMSIS-DAP-QYF:202108120001</JetConnSerialNo>
+        <JetConnSerialNo>CMSIS-DAP v1:07000001000000000000000000000000a5a5a5a597969908</JetConnSerialNo>
         <JetConnFoundProbes />
         <PrevWtdReset>System</PrevWtdReset>
         <OnlineReset>Software</OnlineReset>
@@ -81,8 +81,8 @@
     <SWOManager>
         <SamplingDivider>8192</SamplingDivider>
         <OverrideClock>0</OverrideClock>
-        <CpuClock>8601713013162931036</CpuClock>
-        <SwoClock>8313418633610294108</SwoClock>
+        <CpuClock>3705746107217174380</CpuClock>
+        <SwoClock>6659813816159919922</SwoClock>
         <DataLogMode>0</DataLogMode>
         <ItmPortsEnabled>63</ItmPortsEnabled>
         <ItmTermIOPorts>1</ItmTermIOPorts>
