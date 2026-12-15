@@ -576,6 +576,8 @@ extern void  set_dir_mot(uint8_t idat);
 extern void  set_reset_mot(uint8_t idat);
 extern void set_mot_rej(uint8_t rej);
 extern void set_mot_trq(uint8_t trq);
+extern uint8_t  get_mot_rej(void);
+extern uint8_t  get_mot_trq(void);
 
 extern int send_char_dbg (int c) ;
 extern int get_byte_dbg(void) ;

@@ -23,9 +23,9 @@
 
 if ($debugfile -eq "")
 {
-& "C:\iar\ewarm-9.60.2\common\bin\cspybat" -f "D:\proj\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.general.xcl" --backend -f "D:\proj\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.driver.xcl" 
+& "C:\iar\ewarm-9.60.2\common\bin\cspybat" -f "W:\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.general.xcl" --backend -f "W:\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.driver.xcl" 
 }
 else
 {
-& "C:\iar\ewarm-9.60.2\common\bin\cspybat" -f "D:\proj\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.general.xcl" --debug_file=$debugfile --backend -f "D:\proj\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.driver.xcl" 
+& "C:\iar\ewarm-9.60.2\common\bin\cspybat" -f "W:\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.general.xcl" --debug_file=$debugfile --backend -f "W:\velograph\snail_w\stm32_snail\mstep_grbl_can\settings\mstep_grbl_can_threadx.mstep_gbrl_can_dbg.driver.xcl" 
 }

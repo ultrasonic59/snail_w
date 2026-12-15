@@ -13,7 +13,7 @@
         <MemConfigValue>C:\iar\ewarm-9.60.2\arm\config\debugger\ST\STM32F205RB.ddf</MemConfigValue>
     </PlDriver>
     <DebugChecksum>
-        <Checksum>4037349222</Checksum>
+        <Checksum>2950660157</Checksum>
     </DebugChecksum>
     <Exceptions>
         <StopOnUncaught>_ 0</StopOnUncaught>
@@ -81,8 +81,8 @@
     <SWOManager>
         <SamplingDivider>8192</SamplingDivider>
         <OverrideClock>0</OverrideClock>
-        <CpuClock>3705746107217174380</CpuClock>
-        <SwoClock>6659813816159919922</SwoClock>
+        <CpuClock>8601713013162931036</CpuClock>
+        <SwoClock>8313418633610294108</SwoClock>
         <DataLogMode>0</DataLogMode>
         <ItmPortsEnabled>63</ItmPortsEnabled>
         <ItmTermIOPorts>1</ItmTermIOPorts>
@@ -167,7 +167,8 @@
         <mode>0</mode>
     </DisassembleMode>
     <Breakpoints2>
-        <Count>0</Count>
+        <Bp0>_ 1 "EMUL_DATA" "print_mot_reg" 0 0 0 0 4294967295</Bp0>
+        <Count>1</Count>
     </Breakpoints2>
     <Aliases>
         <Count>0</Count>
