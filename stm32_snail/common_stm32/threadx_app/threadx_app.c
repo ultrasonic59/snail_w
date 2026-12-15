@@ -11,6 +11,29 @@ struct tx_app_queue {
 static TX_BYTE_POOL g_tx_app_byte_pool;
 static UCHAR g_tx_app_byte_pool_mem[32U * 1024U];
 static UCHAR g_tx_app_byte_pool_ready;
+static UINT s_crit_posture;
+static UINT s_crit_nest;
+
+void tx_app_critical_enter(void)
+{
+  UINT posture = tx_interrupt_control(TX_INT_DISABLE);
+
+  if (s_crit_nest == 0U) {
+    s_crit_posture = posture;
+  }
+  s_crit_nest++;
+}
+
+void tx_app_critical_exit(void)
+{
+  if (s_crit_nest == 0U) {
+    return;
+  }
+  s_crit_nest--;
+  if (s_crit_nest == 0U) {
+    (void)tx_interrupt_control(s_crit_posture);
+  }
+}
 
 void tx_app_byte_pool_init(void)
 {

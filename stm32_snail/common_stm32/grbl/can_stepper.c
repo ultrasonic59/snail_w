@@ -74,14 +74,13 @@ static void st_execute_can_segments(void);
 static uint32_t can_batch_steps[N_AXIS];
 static uint32_t can_batch_sent_steps[N_AXIS];
 static uint16_t can_batch_step_per;
-static uint16_t can_batch_step_per_max;
 static uint16_t can_batch_cruise_step_per;
 static uint16_t can_batch_target_cruise_per;
-static uint8_t can_batch_ramp_type;
 static uint8_t can_batch_block_index;
 static uint8_t can_batch_dirs;
 static uint8_t can_batch_direction_bits;
 static uint8_t can_batch_active;
+static uint8_t st_can_await_idle;
 static st_block_t *can_batch_block;
 static float st_can_block_accel;
 
@@ -376,6 +375,7 @@ static uint8_t st_can_wait_move_mask(uint8_t move_mask)
   return (uint8_t)(st_can_filter_move_mask(move_mask) & st_can_axis_present_mask);
 }
 
+#if CAN_PIPELINE_GO
 static int st_can_axis_should_send(uint8_t axis)
 {
   uint8_t axis_bit = st_can_axis_bit(axis);
@@ -389,6 +389,7 @@ static int st_can_axis_should_send(uint8_t axis)
   }
   return 1;
 }
+#endif
 
 static void st_can_rx_process_msg(const can_msg_t *msg)
 {
@@ -519,64 +520,6 @@ static void st_can_wait_go_ack(uint8_t move_mask)
   }
 }
 #endif
-#endif
-
-#if !CAN_PIPELINE_GO
-static void st_can_send_go_one_axis_with_retry(uint8_t axis, uint8_t dirs, uint16_t step_per,
-                                             uint32_t steps)
-{
-  uint32_t last_send;
-  uint8_t axis_bit = st_can_axis_bit(axis);
-  uint8_t retries = 0;
-
-  if (!st_can_axis_should_send(axis)) {
-    return;
-  }
-
-  st_can_go_ack_mask &= (uint8_t)~axis_bit;
-  st_can_axis_state[axis] = ST_CAN_STATE_MOVE;
-  can_send_axis_go(axis, dirs, step_per, steps);
-  last_send = HAL_GetTick();
-
-  for (;;) {
-    st_can_master_service_rx();
-    if (st_can_go_ack_mask & axis_bit) {
-      return;
-    }
-    if (sys.abort) {
-      return;
-    }
-
-    if ((HAL_GetTick() - last_send) >= (uint32_t)CAN_CMD_RSP_TIMEOUT_MS) {
-      if (++retries >= 3U) {
-        return;
-      }
-      can_send_axis_go(axis, dirs, step_per, steps);
-      last_send = HAL_GetTick();
-    }
-
-    protocol_execute_realtime();
-    st_can_yield_ms();
-  }
-}
-
-static void st_can_send_go_with_retry(uint8_t move_mask, uint8_t dirs, uint16_t step_per,
-                                    const uint32_t axis_steps[N_AXIS])
-{
-  uint8_t idx;
-
-  st_can_go_ack_mask = 0;
-
-  for (idx = 0; idx < N_AXIS; idx++) {
-    if (!(move_mask & st_can_axis_bit(idx))) {
-      continue;
-    }
-    st_can_send_go_one_axis_with_retry(idx, dirs, step_per, axis_steps[idx]);
-    if (sys.abort) {
-      return;
-    }
-  }
-}
 #endif
 
 static int st_can_wait_axes_move_done(uint8_t move_mask, uint16_t step_per, uint32_t max_steps)
@@ -745,9 +688,8 @@ static uint16_t st_can_step_per_batch_key_ex(uint16_t step_per, uint16_t quant)
   return (uint16_t)key;
 }
 
-/* Accel slices are ready before the cruise total is known. Sending them
-   immediately starts the motor; it then stops while the cruise GO is still
-   being accumulated. Hold every GO of the block and emit them in one burst. */
+/* The axis builds accel, cruise, and decel. The master only queues the full
+   move and transmits it when the block is complete. */
 #define CAN_DEFER_GO_CAP  48U
 
 typedef struct {
@@ -760,10 +702,32 @@ typedef struct {
 static can_defer_go_t can_defer_go[CAN_DEFER_GO_CAP];
 static uint8_t can_defer_n;
 
+/* event_per is the Bresenham tick at cruise. An axis with fewer steps
+   takes the same time, so its own step period is longer. */
+static uint16_t st_can_axis_step_per(uint16_t event_per, uint32_t axis_steps,
+                                     uint32_t major_steps)
+{
+  uint32_t per;
+
+  if (event_per == 0U || axis_steps == 0U || major_steps == 0U ||
+      axis_steps >= major_steps) {
+    return event_per;
+  }
+  per = (uint32_t)(((uint64_t)event_per * (uint64_t)major_steps) / axis_steps);
+  if (per > 65535U) {
+    per = 65535U;
+  }
+  if (per == 0U) {
+    per = 1U;
+  }
+  return (uint16_t)per;
+}
+
 static void st_can_defer_transmit(void)
 {
   uint8_t n;
   uint8_t i;
+  uint32_t major;
 
   n = can_defer_n;
   can_defer_n = 0U;
@@ -771,13 +735,31 @@ static void st_can_defer_transmit(void)
     can_defer_go_t *go = &can_defer_go[i];
     uint8_t idx;
 
+    major = 0U;
+    for (idx = 0; idx < N_AXIS; idx++) {
+      if (go->steps[idx] > major) {
+        major = go->steps[idx];
+      }
+    }
     for (idx = 0; idx < N_AXIS; idx++) {
       if ((go->move_mask & st_can_axis_bit(idx)) == 0U || go->steps[idx] == 0U) {
         continue;
       }
       st_can_axis_state[idx] = ST_CAN_STATE_MOVE;
-      can_send_axis_go(idx, go->dirs, go->step_per, go->steps[idx]);
+      can_send_axis_go(idx, go->dirs,
+                       st_can_axis_step_per(go->step_per, go->steps[idx], major),
+                       go->steps[idx]);
     }
+  }
+}
+
+/* Hand queued GOs to the axes and remember that the cycle is still running.
+   The protocol loop must keep reading lines; it must not block here. */
+static void st_can_release_go(void)
+{
+  if (can_defer_n != 0U) {
+    st_can_defer_transmit();
+    st_can_await_idle = 1U;
   }
 }
 
@@ -954,17 +936,6 @@ static uint16_t st_can_block_target_cruise_per(uint8_t block_index)
   return 0U;
 }
 
-static uint32_t st_can_batch_min_steps_for_zone(uint8_t seg_zone)
-{
-  if (seg_zone == RAMP_ACCEL) {
-    return (uint32_t)CAN_BATCH_MIN_STEPS_ACCEL;
-  }
-  if (seg_zone == RAMP_DECEL) {
-    return (uint32_t)CAN_BATCH_MIN_STEPS_DECEL;
-  }
-  return (uint32_t)CAN_BATCH_MIN_STEPS_RAMP;
-}
-
 static float st_can_mm_min_for_step_per(float steps_per_mm, uint16_t step_per)
 {
   uint32_t cycles;
@@ -977,35 +948,6 @@ static float st_can_mm_min_for_step_per(float steps_per_mm, uint16_t step_per)
     return 0.0f;
   }
   return (float)((uint64_t)F_TIM * 60ULL) / ((float)cycles * steps_per_mm);
-}
-
-static uint16_t st_can_cap_accel_slow_start(uint16_t step_per)
-{
-  uint32_t slow_limit;
-  uint32_t cruise = (uint32_t)can_batch_target_cruise_per;
-
-  /* Slowest start is RATIO times the cruise period. CAN_STEP_PER_RAMP_START_MAX
-     is a fast-move cap (small period). It must not pull a slow feed under cruise,
-     or the ramp is faster than the feed and disappears. */
-  if (cruise == 0U) {
-    cruise = (uint32_t)can_batch_cruise_step_per;
-  }
-  if (cruise == 0U) {
-    slow_limit = (uint32_t)CAN_STEP_PER_RAMP_START_MAX;
-  } else {
-    slow_limit = cruise * (uint32_t)CAN_STEP_PER_RAMP_START_RATIO;
-    if ((uint32_t)CAN_STEP_PER_RAMP_START_MAX > cruise &&
-        (uint32_t)CAN_STEP_PER_RAMP_START_MAX < slow_limit) {
-      slow_limit = (uint32_t)CAN_STEP_PER_RAMP_START_MAX;
-    }
-  }
-  if (slow_limit > 65535U) {
-    slow_limit = 65535U;
-  }
-  if ((uint32_t)step_per > slow_limit) {
-    return (uint16_t)slow_limit;
-  }
-  return step_per;
 }
 
 /* Planner accel at a low feed can finish in a fraction of a step, so every
@@ -1121,71 +1063,10 @@ static void st_can_cap_prep_profile(plan_block_t *pb, st_prep_t *prep_p, float s
   }
 }
 
-/* Steps per accel/decel GO. The ramp itself stays CAN_BATCH_MIN_STEPS_ACCEL long. */
-#define CAN_RAMP_CMD_STEPS  4U
-
-#if !CAN_BATCH_ZONE_ONLY
-static uint8_t st_can_batch_key_change_flush(uint8_t seg_zone, uint16_t seg_key)
-{
-  if (seg_zone == RAMP_CRUISE) {
-    return 0U;
-  }
-  if (can_batch_ramp_type == RAMP_ACCEL && seg_key < can_batch_step_per) {
-    if (st_can_batch_max_axis_steps() < (uint32_t)CAN_RAMP_CMD_STEPS) {
-      return 0U;
-    }
-#if CAN_STEP_PER_RAMP_HYST > 0U
-    if (((uint32_t)can_batch_step_per - (uint32_t)seg_key) < (uint32_t)CAN_STEP_PER_RAMP_HYST) {
-      return 0U;
-    }
-#endif
-    return 1U;
-  }
-  if (can_batch_ramp_type == RAMP_DECEL && seg_key > can_batch_step_per) {
-    if (st_can_batch_max_axis_steps() < (uint32_t)CAN_RAMP_CMD_STEPS) {
-      return 0U;
-    }
-#if CAN_STEP_PER_RAMP_HYST > 0U
-    if (((uint32_t)seg_key - (uint32_t)can_batch_step_per) < (uint32_t)CAN_STEP_PER_RAMP_HYST) {
-      return 0U;
-    }
-#endif
-    return 1U;
-  }
-#if CAN_BATCH_MIN_STEPS_RAMP > 0U
-  if (st_can_batch_max_axis_steps() >= (uint32_t)CAN_BATCH_MIN_STEPS_RAMP) {
-    return 1U;
-  }
-#endif
-  return 0U;
-}
-#endif
-
-/* Partial-step rate correction tags the first few cruise segments with a
-   slower period than the real feed. Absorb them into the following cruise
-   key instead of emitting a 1-step GO or painting the whole chunk with it. */
-static uint8_t st_can_batch_absorb_cruise(uint16_t seg_key, uint8_t seg_zone)
-{
-  if (seg_zone != RAMP_CRUISE) {
-    return 0U;
-  }
-  if (st_can_batch_max_axis_steps() > (uint32_t)CAN_BATCH_MIN_STEPS_ACCEL) {
-    return 0U;
-  }
-  can_batch_ramp_type = RAMP_CRUISE;
-  can_batch_step_per = seg_key;
-  can_batch_step_per_max = seg_key;
-  can_batch_cruise_step_per = seg_key;
-  return 1U;
-}
-
 static uint8_t st_can_batch_need_flush(uint8_t seg_dirs, uint8_t seg_block_index)
 {
   if (!can_batch_active) {
     return 0;
-  }
-  if (st_can_batch_max_axis_steps() >= CAN_BATCH_MAX_STEPS) {
-    return 1U;
   }
   if (st_can_dir_key(seg_dirs) != can_batch_dirs) {
     return 1U;
@@ -1243,11 +1124,6 @@ static void st_can_batch_commit_send(const uint32_t send_steps[N_AXIS])
 
 static uint16_t st_can_batch_send_step_per(void)
 {
-#if CAN_BATCH_ZONE_ONLY
-  if (can_batch_ramp_type == RAMP_ACCEL || can_batch_ramp_type == RAMP_DECEL) {
-    return can_batch_step_per_max;
-  }
-#endif
   return can_batch_step_per;
 }
 
@@ -1255,8 +1131,6 @@ static void st_can_batch_reset(void)
 {
   memset(can_batch_steps, 0, sizeof(can_batch_steps));
   can_batch_step_per = 0;
-  can_batch_step_per_max = 0;
-  can_batch_ramp_type = 0;
   can_batch_target_cruise_per = 0U;
   can_batch_dirs = 0;
   can_batch_direction_bits = 0;
@@ -1288,11 +1162,8 @@ static void st_can_batch_sync_block(uint8_t seg_block_index)
     return;
   }
   if (can_batch_active) {
-#if CAN_PIPELINE_GO
-    st_can_batch_flush(st_can_batch_ramp_wait(0U));
-#else
-    st_can_batch_flush(1U);
-#endif
+    st_can_batch_flush(0U);
+    st_can_release_go();
   }
   if (can_batch_active && st_can_batch_max_axis_steps() > 0U) {
     st_can_batch_reset();
@@ -1337,27 +1208,16 @@ static void st_can_batch_flush(uint8_t wait_done)
     return;
   }
 
-  step_per = st_can_batch_send_step_per();
-  if (can_batch_ramp_type == RAMP_ACCEL) {
-    /* Target is the speed at the end of this slice. The axis glides to it. */
-    if (can_batch_step_per_max != 0U && can_batch_step_per_max < step_per) {
-      step_per = can_batch_step_per_max;
-    }
-    if (can_batch_target_cruise_per != 0U && step_per < can_batch_target_cruise_per) {
-      step_per = can_batch_target_cruise_per;
-    }
-    if (can_batch_cruise_step_per != 0U && step_per < can_batch_cruise_step_per) {
-      step_per = can_batch_cruise_step_per;
-    }
-    step_per = st_can_cap_accel_slow_start(step_per);
-  } else if (can_batch_ramp_type == RAMP_DECEL) {
-    if (can_batch_step_per_max > step_per) {
-      step_per = can_batch_step_per_max;
-    }
-    if (can_batch_cruise_step_per != 0U && step_per < can_batch_cruise_step_per) {
-      step_per = can_batch_cruise_step_per;
-    }
-    step_per = st_can_cap_accel_slow_start(step_per);
+  /* Full move at cruise. Accel and decel are formed on the axis. */
+  if (can_batch_target_cruise_per != 0U) {
+    step_per = can_batch_target_cruise_per;
+  } else if (can_batch_cruise_step_per != 0U) {
+    step_per = can_batch_cruise_step_per;
+  } else {
+    step_per = st_can_batch_send_step_per();
+  }
+  if (step_per == 0U) {
+    step_per = can_batch_step_per;
   }
   st_send_segment_can(can_batch_direction_bits, step_per, send_steps, wait_done);
 
@@ -1383,11 +1243,8 @@ static void st_can_batch_flush(uint8_t wait_done)
 void st_can_batch_flush_if_pending(void)
 {
   if (can_batch_active) {
-#if CAN_PIPELINE_GO
-    st_can_batch_flush(st_can_batch_ramp_wait(0U));
-#else
-    st_can_batch_flush(1U);
-#endif
+    st_can_batch_flush(0U);
+    st_can_release_go();
   }
 }
 
@@ -1446,108 +1303,32 @@ static void st_execute_can_segments(void)
 
     seg_dirs = st.exec_block->direction_bits;
     {
-      uint16_t seg_step_per = st.exec_segment->can_step_per;
-      uint8_t seg_ramp_type = st.exec_segment->ramp_type;
-      uint8_t seg_zone = st_can_ramp_zone(seg_ramp_type);
+      uint8_t seg_zone = st_can_ramp_zone(st.exec_segment->ramp_type);
       uint16_t seg_quant = (seg_zone == RAMP_CRUISE) ? CAN_STEP_PER_QUANT : CAN_STEP_PER_QUANT_RAMP;
-      uint16_t seg_key = st_can_step_per_batch_key_ex(seg_step_per, seg_quant);
+      uint16_t seg_key = st_can_step_per_batch_key_ex(st.exec_segment->can_step_per, seg_quant);
       uint8_t seg_block_index = st.exec_segment->st_block_index;
-      uint8_t do_flush = 0U;
-      uint8_t flush_cruise_follow = 0U;
-#if CAN_PIPELINE_GO
-      uint8_t flush_wait = 0U;
-#else
-      uint8_t flush_wait = 1U;
-#endif
 
       st_can_batch_sync_block(seg_block_index);
 
       {
         uint16_t cruise_target = st_can_block_target_cruise_per(seg_block_index);
-        if (cruise_target != 0U) {
+
+        if (cruise_target != 0U &&
+            (can_batch_target_cruise_per == 0U || cruise_target < can_batch_target_cruise_per)) {
           can_batch_target_cruise_per = cruise_target;
+          can_batch_cruise_step_per = cruise_target;
         }
       }
-      if (seg_zone == RAMP_CRUISE) {
+      if (seg_zone == RAMP_CRUISE &&
+          (can_batch_target_cruise_per == 0U || seg_key < can_batch_target_cruise_per)) {
         can_batch_target_cruise_per = seg_key;
+        can_batch_cruise_step_per = seg_key;
       }
 
-#if CAN_STEP_PER_SLAVE_MIN > 0U
-      if (seg_zone == RAMP_ACCEL) {
-        uint16_t cap_key = st_can_step_per_batch_key_ex((uint16_t)CAN_STEP_PER_SLAVE_MIN,
-                                                        CAN_STEP_PER_QUANT_RAMP);
-        if (seg_key < cap_key) {
-          seg_key = cap_key;
-        }
-      }
-#endif
-      if (seg_zone == RAMP_ACCEL && can_batch_cruise_step_per != 0U &&
-          seg_key < can_batch_cruise_step_per) {
-        seg_key = can_batch_cruise_step_per;
-      }
-
-      if (seg_zone == RAMP_DECEL) {
-        if (can_batch_cruise_step_per != 0U && seg_key < can_batch_cruise_step_per) {
-          seg_key = can_batch_cruise_step_per;
-        }
-        if (can_batch_active && can_batch_ramp_type == RAMP_DECEL &&
-            seg_key < can_batch_step_per) {
-          seg_key = can_batch_step_per;
-        }
-      }
-      if (seg_zone == RAMP_ACCEL || seg_zone == RAMP_DECEL) {
-        seg_key = st_can_cap_accel_slow_start(seg_key);
-        if (can_batch_target_cruise_per != 0U &&
-            seg_key < can_batch_target_cruise_per) {
-          seg_key = can_batch_target_cruise_per;
-        }
-      }
-
-      if (can_batch_active) {
-        if (st_can_batch_need_flush(seg_dirs, seg_block_index)) {
-          do_flush = 1U;
-        } else if (seg_zone != can_batch_ramp_type) {
-          do_flush = 1U;
-          if (seg_zone == RAMP_DECEL && can_batch_ramp_type == RAMP_CRUISE) {
-            flush_wait = 0U;
-          }
-#if CAN_PIPELINE_GO
-          if (seg_zone == RAMP_CRUISE && can_batch_ramp_type == RAMP_ACCEL) {
-            flush_wait = 0U;
-          }
-#endif
-#if !CAN_BATCH_ZONE_ONLY
-        } else if (seg_key != can_batch_step_per) {
-          if (seg_zone == RAMP_CRUISE && can_batch_ramp_type == RAMP_CRUISE) {
-            /* Whole cruise zone is one GO. Keep the feed period. */
-            if (can_batch_cruise_step_per != 0U) {
-              can_batch_step_per = can_batch_cruise_step_per;
-              can_batch_step_per_max = can_batch_cruise_step_per;
-            }
-          } else if (seg_zone == RAMP_DECEL && seg_key < can_batch_step_per) {
-            /* ignore faster keys while slowing down */
-          } else if (st_can_batch_key_change_flush(seg_zone, seg_key)) {
-            do_flush = 1U;
-          } else if (st_can_batch_max_axis_steps() > 0U &&
-                     (seg_zone == RAMP_ACCEL || seg_zone == RAMP_DECEL)) {
-            uint32_t min_ramp = st_can_batch_min_steps_for_zone(seg_zone);
-            if (min_ramp == 0U || st_can_batch_max_axis_steps() >= min_ramp) {
-              do_flush = 1U;
-            }
-          } else if (seg_zone == RAMP_DECEL && seg_key > can_batch_step_per_max) {
-            can_batch_step_per_max = seg_key;
-          }
-#endif
-        }
-        if (do_flush) {
-          if (can_batch_ramp_type == RAMP_ACCEL && seg_zone == RAMP_CRUISE) {
-            can_batch_target_cruise_per = seg_key;
-#if CAN_PIPELINE_GO
-            flush_cruise_follow = 1U;
-#endif
-          }
-          st_can_batch_flush(st_can_batch_ramp_wait(flush_wait));
-        }
+      /* Keep the whole block. Direction change is a new full command. */
+      if (can_batch_active && st_can_batch_need_flush(seg_dirs, seg_block_index)) {
+        st_can_batch_flush(0U);
+        st_can_release_go();
       }
       for (idx = 0; idx < N_AXIS; idx++) {
         if (ST_CAN_AXIS_ENABLED(idx)) {
@@ -1556,29 +1337,15 @@ static void st_execute_can_segments(void)
       }
       if (!can_batch_active) {
         can_batch_block = st.exec_block;
-        can_batch_step_per = seg_key;
-        can_batch_step_per_max = seg_key;
-        can_batch_ramp_type = seg_zone;
+        can_batch_step_per = (can_batch_target_cruise_per != 0U) ?
+                             can_batch_target_cruise_per : seg_key;
         can_batch_dirs = st_can_dir_key(seg_dirs);
         can_batch_direction_bits = seg_dirs;
         can_batch_active = 1;
-        if (seg_zone == RAMP_CRUISE) {
+        if (can_batch_cruise_step_per == 0U && seg_zone == RAMP_CRUISE) {
           can_batch_cruise_step_per = seg_key;
         }
-      } else if (can_batch_ramp_type == RAMP_CRUISE) {
-        can_batch_cruise_step_per = can_batch_step_per;
-      } else if (seg_zone == RAMP_ACCEL && seg_key < can_batch_step_per_max) {
-        can_batch_step_per_max = seg_key;
-      } else if (seg_zone == RAMP_DECEL && seg_key > can_batch_step_per_max) {
-        can_batch_step_per_max = seg_key;
       }
-#if CAN_PIPELINE_GO
-      if (flush_cruise_follow && can_batch_active &&
-          can_batch_ramp_type == RAMP_CRUISE &&
-          st_can_batch_max_axis_steps() > 0U) {
-        st_can_batch_flush(st_can_batch_ramp_wait(0U));
-      }
-#endif
     }
 
     st_discard_current_segment();
@@ -1586,9 +1353,7 @@ static void st_execute_can_segments(void)
 
   if (segment_buffer_head == segment_buffer_tail) {
 #if !CAN_BATCH_ZONE_ONLY
-    /* Do not cut the profile on a buffer refill. Accel/decel split on period
-       change inside the loop; cruise flushes once, when decel starts or the
-       block ends. */
+    /* One GO for the finished block. A buffer refill is not the end of the move. */
     if (can_batch_active && st_can_batch_max_axis_steps() > 0U &&
         st_can_planner_starved()) {
       st_can_batch_flush(st_can_batch_ramp_wait(0U));
@@ -1596,17 +1361,10 @@ static void st_execute_can_segments(void)
 #endif
     if (st_can_planner_starved()) {
       st_can_batch_flush_if_pending();
-      st_can_defer_transmit();
+      st_can_release_go();
       can_batch_block_index = 0xFFU;
       can_batch_target_cruise_per = 0U;
       memset(can_batch_sent_steps, 0, sizeof(can_batch_sent_steps));
-#ifdef CAN_SEGMENT_WAIT
-#ifndef CAN_SEND_DEBUG
-      st_can_wait_axes_idle((uint8_t)CAN_WAIT_AXIS_MASK);
-#endif
-#endif
-      st_go_idle();
-      system_set_exec_state_flag(EXEC_CYCLE_STOP);
     }
     busy = false;
   }
@@ -1627,6 +1385,40 @@ static void st_execute_can_segments(void)
 */
 static uint8_t st_prep_busy;
 
+/* Called from the realtime loop. Closes the cycle only after the axes report
+   idle, without holding the serial reader inside the move. */
+static void st_can_service_cycle_idle(void)
+{
+  if (!st_can_await_idle) {
+    return;
+  }
+  if (segment_buffer_head != segment_buffer_tail || !st_can_planner_starved()) {
+    return;
+  }
+#ifdef CAN_SEGMENT_WAIT
+#ifndef CAN_SEND_DEBUG
+  {
+    uint8_t idx;
+    uint8_t wait_mask;
+
+    st_can_master_service_rx();
+    st_can_presence_tick();
+    wait_mask = st_can_wait_move_mask((uint8_t)CAN_WAIT_AXIS_MASK);
+    if (wait_mask != 0U) {
+      for (idx = 0; idx < N_AXIS; idx++) {
+        if ((wait_mask & st_can_axis_bit(idx)) && !st_can_axis_is_idle(idx)) {
+          return;
+        }
+      }
+    }
+  }
+#endif
+#endif
+  st_can_await_idle = 0U;
+  st_go_idle();
+  system_set_exec_state_flag(EXEC_CYCLE_STOP);
+}
+
 void st_prep_buffer()
 {
   /* GO wait calls protocol_execute_realtime(), which calls st_prep_buffer()
@@ -1634,6 +1426,7 @@ void st_prep_buffer()
   if (st_prep_busy) {
     return;
   }
+  st_can_service_cycle_idle();
   st_prep_busy = 1U;
 
   if (bit_istrue(sys.step_control,STEP_CONTROL_END_MOTION)) {

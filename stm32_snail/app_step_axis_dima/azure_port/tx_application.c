@@ -55,6 +55,17 @@ void tx_application_define(void *first_unused_memory)
 #endif
 
   __disable_irq();
+
+  /* Queue must exist before init_can() arms the RX interrupt. */
+  msg_size_words = (sizeof(can_msg_t) + sizeof(ULONG) - 1) / sizeof(ULONG);
+  status = tx_queue_create(
+        &can_rx_queue,
+        "CAN rx_Queue",
+        msg_size_words,
+        qu_rx_buff,
+        sizeof(qu_rx_buff)
+    );
+
   hw_board_init();
   boot_state = BOOTER_NO_BOOT;
 
@@ -71,6 +82,8 @@ void tx_application_define(void *first_unused_memory)
   FLASH_Unlock();
   EE_Init();
   FLASH_Lock();
+  /* EE_Init used to force interrupts on. Keep them off until the scheduler. */
+  __disable_irq();
 
   if (EE_Rd(ADDR_EEPROM_CONF, &tmp) == 0) {
     cur_conf = tmp;
@@ -78,31 +91,23 @@ void tx_application_define(void *first_unused_memory)
 
   hdlc_init(&g_hdlc);
   NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
-  
-  msg_size_words = (sizeof(can_msg_t) + sizeof(ULONG) - 1) / sizeof(ULONG);
-  status = tx_queue_create(
-        &can_rx_queue,
-        "CAN rx_Queue",
-        msg_size_words,
-        qu_rx_buff,
-        sizeof(qu_rx_buff)
-    );
- printk("\r\n can_rx_queue[%u]", (unsigned)status);
+
+  printk("\r\n can_rx_queue[%x]", (unsigned)status);
 
   
   can_send_thread_handle = &can_send_tx_thread;
 
   status = tx_app_thread_create(&motor_tx_thread, "motor_task", motor_thread_entry, 0U,
                                 motor_stack, sizeof(motor_stack), MOTOR_TASK_PRIORITY);
-  printk("\r\n motor_task[%u]", (unsigned)status);
+  printk("\r\n motor_task[%x]", (unsigned)status);
 
   status = tx_app_thread_create(&can_send_tx_thread, "can_send_thread", can_send_thread_entry, 0U,
                                 can_send_stack, sizeof(can_send_stack), APP_PRIORITY);
-  printk("\r\n can_send_thread[%u]", (unsigned)status);
+  printk("\r\n can_send_thread[%x]", (unsigned)status);
 
   status = tx_app_thread_create(&can_rsv_tx_thread, "can_rsv_task", can_rsv_thread_entry, 0U,
                                 can_rsv_stack, sizeof(can_rsv_stack), CAN_TASK_PRIORITY);
-  printk("\r\n can_rsv_task[%u]", (unsigned)status);
+  printk("\r\n can_rsv_task[%x]", (unsigned)status);
 }
 
 int main(void)

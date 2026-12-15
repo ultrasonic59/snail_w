@@ -4,26 +4,40 @@
 #ifdef USE_THREADX
 #include "tx_api.h"
 
+extern TX_THREAD *_tx_thread_current_ptr;
+extern volatile ULONG _tx_thread_system_state;
+
 static TX_MUTEX s_printk_mutex;
 static UCHAR s_printk_mutex_ready;
 
+/* tx_application_define runs with no current thread. A mutex get here
+   suspends a null thread and the call faults. */
+static int printk_can_lock(void)
+{
+  return (_tx_thread_system_state == 0U) && (_tx_thread_current_ptr != TX_NULL);
+}
+
 static void printk_lock(void)
 {
+  if (!printk_can_lock()) {
+    return;
+  }
   if (!s_printk_mutex_ready) {
     if (tx_mutex_create(&s_printk_mutex, "printk", TX_NO_INHERIT) == TX_SUCCESS) {
       s_printk_mutex_ready = 1;
     }
   }
-  if (s_printk_mutex_ready) {
-    tx_mutex_get(&s_printk_mutex, TX_WAIT_FOREVER);
+  if (s_printk_mutex_ready && printk_can_lock()) {
+    tx_mutex_get(&s_printk_mutex, TX_NO_WAIT);
   }
 }
 
 static void printk_unlock(void)
 {
-  if (s_printk_mutex_ready) {
-    tx_mutex_put(&s_printk_mutex);
+  if (!printk_can_lock() || !s_printk_mutex_ready) {
+    return;
   }
+  tx_mutex_put(&s_printk_mutex);
 }
 #endif
 

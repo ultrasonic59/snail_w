@@ -1,4 +1,7 @@
 #include <string.h>
+#include <stdio.h>
+
+
 #include "board.h"
 #include "printk.h"
 
@@ -85,10 +88,12 @@ if(check_push_key_dbg())
       dir&=0x1;
       break;
     case 'm':
+      mot_rej=get_mot_rej();
       mot_rej ++;
       if(mot_rej>8)
         mot_rej=0;
- ////     mot_rej&=0x7;
+      set_mot_rej(mot_rej);
+////     mot_rej&=0x7;
       break;
     case 'p':
       ena_check_conc=0;
@@ -102,13 +107,29 @@ if(check_push_key_dbg())
    case 'z':
      print_mot_reg();
       break;
+   case 't':
+     {
+     uint8_t tmp;
+     tmp= get_mot_trq();
+     printk("\n\r trq[%d] ",tmp);
+     }
+     break;
+   case 'T':
+     {
+     int tmp;
+///     tmp= get_mot_trq();
+     printk("\n\r==== input trq dec \n\r");
+     scanf("%d",&tmp);
+     set_mot_trq(tmp);
+     }
+     break;
 
    }
   btst = get_conc_n();
 
   printk("\n\r nstep[%d] dir[%x] Mot_rej[%x] chk_conc[%x] conc=[%x]",nstep,dir,mot_rej,ena_check_conc,btst);
   set_dir_mot(dir);
-  set_mot_rej(mot_rej);
+ /// set_mot_rej(mot_rej);
   if(psk)
     {
     put_mot_nStep(nstep);
@@ -308,7 +329,6 @@ if(EE_Rd(ADDR_EEPROM_MOT_DECAY,&tmp)!=0)
   memcpy(&tmp,(uint16_t*)&G_DRIVE_REG,sizeof(uint16_t));
   }
 mot_spi_wrp(ADDR_MOT_DRIVE,(uint16_t*)&tmp);
-
 mot_spi_wr(ADDR_MOT_STATUS,0);
 
 }
@@ -326,6 +346,15 @@ printk("\n\r set_mot_rej[%x]",rej);
 
 tmp=mot_spi_rd(ADDR_MOT_CTRL);
 }
+uint8_t  get_mot_rej(void)
+{
+uint16_t tmp;
+uint8_t rez;
+CTRL_Register_t *t_ctrl_reg=(CTRL_Register_t*)&tmp;
+tmp=mot_spi_rd(ADDR_MOT_CTRL);
+rez=t_ctrl_reg->MODE;
+return rez;
+}
 
 void set_mot_trq(uint8_t trq)
 {
@@ -341,6 +370,15 @@ tmp=mot_spi_rd(ADDR_MOT_TORQUE);
 EE_Wr(ADDR_EEPROM_MOT_TORQUE,tmp);
 printk("\n\r set_mot_trq[%x]",tmp);
 
+}
+uint8_t  get_mot_trq(void)
+{
+uint16_t tmp;
+uint8_t rez;
+TORQUE_Register_t *t_trq_reg=(TORQUE_Register_t*)&tmp;
+tmp=mot_spi_rd(ADDR_MOT_TORQUE);
+rez=t_trq_reg->TORQUE;
+return rez;
 }
 
 void print_mot_reg(void)
@@ -369,10 +407,54 @@ void reset_mot_step(void)
 
 }
 
+static uint16_t mot_arr_from_per(uint16_t per)
+{
+  uint32_t arr = (uint32_t)per * 2U;
+
+  if (arr < 2U) {
+    arr = 2U;
+  }
+  if (arr > 65535U) {
+    arr = 65535U;
+  }
+  return (uint16_t)arr;
+}
+
+/* Write the step period into the register the counter is using. A preloaded
+   write stays in the shadow until the next update, so a short ramp finishes
+   on the old fast period. Load the active register when the counter has not
+   already passed the new ARR; otherwise park it in the preload. */
 static void set_mot_per_hw(uint16_t per)
 {
-  MOT_STEP_TIM->ARR = (uint32_t)per * 2U;
-  MOT_STEP_TIM->CCR1 = per;
+  uint16_t arr = mot_arr_from_per(per);
+  uint16_t ccr = (uint16_t)(arr / 2U);
+
+  if ((uint32_t)arr <= (uint32_t)MOT_STEP_TIM->CNT) {
+    MOT_STEP_TIM->CR1 |= TIM_CR1_ARPE;
+    MOT_STEP_TIM->CCMR1 |= TIM_CCMR1_OC1PE;
+    MOT_STEP_TIM->ARR = arr;
+    MOT_STEP_TIM->CCR1 = ccr;
+    return;
+  }
+  MOT_STEP_TIM->CR1 &= (uint16_t)~TIM_CR1_ARPE;
+  MOT_STEP_TIM->CCMR1 &= (uint16_t)~TIM_CCMR1_OC1PE;
+  MOT_STEP_TIM->ARR = arr;
+  MOT_STEP_TIM->CCR1 = ccr;
+  MOT_STEP_TIM->CR1 |= TIM_CR1_ARPE;
+  MOT_STEP_TIM->CCMR1 |= TIM_CCMR1_OC1PE;
+  MOT_STEP_TIM->ARR = arr;
+  MOT_STEP_TIM->CCR1 = ccr;
+}
+
+/* Timer is stopped. Put the slow period into both the active and preload
+   registers, then drop the update flag that the forced reload raises. */
+static void mot_prof_arm_timer(uint16_t per)
+{
+  TIM_Cmd(MOT_STEP_TIM, DISABLE);
+  MOT_STEP_TIM->CNT = 0;
+  set_mot_per_hw(per);
+  MOT_STEP_TIM->EGR = TIM_EGR_UG;
+  MOT_STEP_TIM->SR = 0;
 }
 
 static uint16_t mot_clamp_per(uint16_t per)
@@ -386,132 +468,248 @@ static uint16_t mot_clamp_per(uint16_t per)
   return per;
 }
 
-static struct {
-  uint16_t start_per;
-  uint16_t end_per;
-  uint16_t ramp_steps;
-  uint16_t ramp_left;
-  uint16_t active_per;
-} mot_ramp;
+/* Profile is built here from one full GO: cruise period + total steps.
+   Time base matches the master (F_TIM / CAN_STEP_PER_PRESCALE). Accel matches
+   DEFAULT_CNC3020: 500 mm/s^2, 400 steps/mm. The kinematic ramp at a fast feed
+   is only a few tens of milliseconds, so the ramp is stretched to at least
+   MOT_PROF_MIN_RAMP_MS and always starts from the slowest period the 16-bit
+   timer can hold (ARR = per*2). */
+#define MOT_PROF_F_TIM           60000000UL
+#define MOT_PROF_PRESCALE        64UL
+#define MOT_PROF_ACCEL_MM_S2     500UL
+#define MOT_PROF_STEPS_PER_MM    400UL
+#define MOT_PROF_MIN_RAMP_STEPS  64UL
+#define MOT_PROF_MIN_RAMP_MS     300UL
+#define MOT_PROF_SLOW_PER        32767UL
 
-/* Short GO (accel/decel slice): glide over every step.
-   Long GO (cruise): only ease into the new period, then hold it. */
-static uint16_t mot_ramp_span(uint32_t move_steps)
+static struct {
+  uint16_t cruise_per;
+  uint16_t slow_per;
+  uint16_t active_per;
+  uint32_t accel_steps;
+  uint32_t decel_steps;
+  uint32_t total;
+  uint32_t issued;
+  uint32_t v_cruise;
+  uint32_t v_slow;
+} mot_prof;
+
+static uint32_t mot_isqrt(uint32_t x)
 {
-  if (move_steps == 0U) {
-    return 0U;
+  uint32_t op = x;
+  uint32_t res = 0U;
+  uint32_t one = 1UL << 30;
+
+  while (one > op) {
+    one >>= 2;
   }
-  if (move_steps <= 48U) {
-    return (uint16_t)move_steps;
+  while (one != 0U) {
+    if (op >= (res + one)) {
+      op -= res + one;
+      res = (res >> 1) + one;
+    } else {
+      res >>= 1;
+    }
+    one >>= 2;
   }
-  if (move_steps > 16U) {
-    return 16U;
-  }
-  return (uint16_t)move_steps;
+  return res;
 }
 
-static uint16_t mot_ramp_rate_per(uint16_t done)
+static uint16_t mot_prof_per_from_rate(uint32_t v)
 {
-  uint32_t v0;
-  uint32_t v1;
-  uint32_t v;
+  uint32_t per;
 
-  if (mot_ramp.ramp_steps == 0U || done >= mot_ramp.ramp_steps) {
-    return mot_ramp.end_per;
-  }
-  if (mot_ramp.start_per == 0U || mot_ramp.end_per == 0U) {
-    return mot_ramp.end_per;
-  }
-  /* Linear step-rate, not linear period: constant acceleration inside the slice. */
-  v0 = (1UL << 20) / (uint32_t)mot_ramp.start_per;
-  v1 = (1UL << 20) / (uint32_t)mot_ramp.end_per;
-  v = (uint32_t)((int32_t)v0 +
-                 ((int32_t)v1 - (int32_t)v0) * (int32_t)done / (int32_t)mot_ramp.ramp_steps);
   if (v == 0U) {
-    return mot_ramp.end_per;
+    return mot_prof.cruise_per;
   }
-  return mot_clamp_per((uint16_t)((1UL << 20) / v));
+  per = (1UL << 20) / v;
+  if (per > 65535U) {
+    per = 65535U;
+  }
+  return mot_clamp_per((uint16_t)per);
+}
+
+/* ln(x) * 256 for x >= 2. */
+static uint32_t mot_ln_q8(uint32_t x)
+{
+  uint32_t n = 0U;
+  uint32_t frac;
+  uint32_t sq;
+  uint32_t ln;
+
+  if (x < 2U) {
+    return 0U;
+  }
+  while ((x >> n) >= 2U) {
+    n++;
+    if (n >= 31U) {
+      break;
+    }
+  }
+  if (n >= 8U) {
+    frac = x >> (n - 8U);
+  } else {
+    frac = x << (8U - n);
+  }
+  if (frac < 256U) {
+    frac = 256U;
+  }
+  frac -= 256U;
+  if (frac > 255U) {
+    frac = 255U;
+  }
+  sq = frac * frac;
+  ln = frac - (sq / 512U) + ((sq / 256U) * frac) / 768U;
+  ln += n * 177U;
+  return ln;
+}
+
+/* Steps of a linear rate ramp that last about time_ms.
+   N = T * (v_cruise - v_slow) / ln(v_cruise / v_slow). */
+static uint32_t mot_ramp_steps_for_ms(uint16_t cruise, uint16_t slow, uint32_t time_ms)
+{
+  uint32_t rate_c;
+  uint32_t rate_s;
+  uint32_t ratio;
+  uint32_t ln_q8;
+
+  if (time_ms == 0U || slow <= cruise || cruise == 0U) {
+    return 0U;
+  }
+  ratio = (uint32_t)slow / (uint32_t)cruise;
+  if (ratio < 2U) {
+    return 0U;
+  }
+  rate_c = MOT_PROF_F_TIM / ((uint32_t)cruise * MOT_PROF_PRESCALE);
+  rate_s = MOT_PROF_F_TIM / ((uint32_t)slow * MOT_PROF_PRESCALE);
+  if (rate_c <= (rate_s + 1U)) {
+    return 0U;
+  }
+  ln_q8 = mot_ln_q8(ratio);
+  if (ln_q8 == 0U) {
+    return 0U;
+  }
+  return (uint32_t)(((uint64_t)time_ms * (uint64_t)(rate_c - rate_s) * 256ULL) /
+                    ((uint64_t)ln_q8 * 1000ULL));
+}
+
+static void mot_prof_prepare(uint16_t cruise_per, uint32_t steps)
+{
+  uint16_t cruise;
+  uint32_t slow;
+  uint32_t rate;
+  uint32_t kin;
+  uint32_t ramp;
+  uint32_t half;
+  uint32_t timed;
+
+  cruise = mot_clamp_per(cruise_per);
+  rate = 0U;
+  if (cruise != 0U) {
+    rate = MOT_PROF_F_TIM / ((uint32_t)cruise * MOT_PROF_PRESCALE);
+  }
+  kin = 0U;
+  if (rate > 0U) {
+    kin = (rate * rate) / (2UL * MOT_PROF_ACCEL_MM_S2 * MOT_PROF_STEPS_PER_MM);
+  }
+
+  half = steps / 2U;
+  ramp = 0U;
+  if (steps >= 2U && half > 0U && kin > half) {
+    /* Distance cannot reach the commanded feed. Triangle, lower peak. */
+    uint32_t peak;
+
+    ramp = half;
+    peak = ((uint32_t)cruise * mot_isqrt(kin)) / mot_isqrt(half);
+    if (peak < (uint32_t)cruise) {
+      peak = cruise;
+    }
+    if (peak > 65535U) {
+      peak = 65535U;
+    }
+    cruise = mot_clamp_per((uint16_t)peak);
+  } else if (steps >= 2U) {
+    ramp = kin;
+  }
+
+  slow = MOT_PROF_SLOW_PER;
+  if (slow > (uint32_t)MAX_PER) {
+    slow = (uint32_t)MAX_PER;
+  }
+  if (slow < (uint32_t)cruise) {
+    slow = cruise;
+  }
+
+  if (steps >= 2U && half > 0U && slow > (uint32_t)cruise) {
+    timed = mot_ramp_steps_for_ms(cruise, (uint16_t)slow, MOT_PROF_MIN_RAMP_MS);
+    if (timed > ramp) {
+      ramp = timed;
+    }
+    if (ramp < MOT_PROF_MIN_RAMP_STEPS) {
+      ramp = MOT_PROF_MIN_RAMP_STEPS;
+    }
+    if (ramp > half) {
+      ramp = half;
+    }
+  } else {
+    ramp = 0U;
+  }
+
+  mot_prof.cruise_per = cruise;
+  mot_prof.slow_per = (uint16_t)slow;
+  mot_prof.accel_steps = ramp;
+  mot_prof.decel_steps = ramp;
+  mot_prof.total = steps;
+  mot_prof.issued = 0U;
+  mot_prof.v_cruise = (cruise == 0U) ? 0U : ((1UL << 20) / (uint32_t)cruise);
+  mot_prof.v_slow = (slow == 0U) ? mot_prof.v_cruise : ((1UL << 20) / slow);
+  mot_prof.active_per = (ramp == 0U) ? cruise : (uint16_t)slow;
+  mot_prof_arm_timer(mot_prof.active_per);
 }
 
 static void mot_ramp_begin_chain(uint16_t target_per, uint32_t move_steps)
 {
-  uint16_t from;
-  uint16_t to;
-  uint16_t steps;
-
-  to = mot_clamp_per(target_per);
-  from = mot_ramp.active_per;
-  if (from < MIN_PER) {
-    from = MIN_PER;
-  }
-  mot_ramp.start_per = from;
-  mot_ramp.end_per = to;
-  steps = (from == to) ? 0U : mot_ramp_span(move_steps);
-  if (steps == 0U) {
-    mot_ramp.ramp_steps = 0U;
-    mot_ramp.ramp_left = 0U;
-    mot_ramp.active_per = to;
-    return;
-  }
-  mot_ramp.ramp_steps = steps;
-  mot_ramp.ramp_left = steps;
-  mot_ramp.active_per = from;
+  mot_prof_prepare(target_per, move_steps);
 }
 
 static void mot_ramp_begin(uint16_t target_per, uint32_t move_steps)
 {
-  uint16_t from;
-  uint16_t to;
-  uint16_t steps;
-
-  to = mot_clamp_per(target_per);
-  from = mot_ramp.active_per;
-  if (from < MIN_PER) {
-    from = MIN_PER;
-  }
-  /* Idle sentinel is MAX_PER. Starting the slew there crawls, then jumps.
-     Begin at 3x the commanded period and glide to it. */
-  if (from >= MAX_PER) {
-    uint32_t slow = (uint32_t)to * 3U;
-
-    if (slow > 65535U) {
-      slow = 65535U;
-    }
-    from = (uint16_t)slow;
-  }
-  mot_ramp.start_per = from;
-  mot_ramp.end_per = to;
-  steps = (from == to) ? 0U : mot_ramp_span(move_steps);
-  if (steps == 0U) {
-    mot_ramp.ramp_steps = 0U;
-    mot_ramp.ramp_left = 0U;
-    mot_ramp.active_per = to;
-    set_mot_per_hw(to);
-    return;
-  }
-  mot_ramp.ramp_steps = steps;
-  mot_ramp.ramp_left = steps;
-  mot_ramp.active_per = from;
-  set_mot_per_hw(from);
+  mot_prof_prepare(target_per, move_steps);
 }
 
 static void mot_ramp_on_step(void)
 {
-  uint16_t done;
+  uint32_t issued;
+  uint32_t v;
   uint16_t per;
 
-  if (mot_ramp.ramp_left == 0U) {
+  mot_prof.issued++;
+  issued = mot_prof.issued;
+  if (mot_prof.accel_steps == 0U || mot_prof.v_cruise <= mot_prof.v_slow) {
     return;
   }
-  mot_ramp.ramp_left--;
-  done = (uint16_t)(mot_ramp.ramp_steps - mot_ramp.ramp_left);
-  per = mot_ramp_rate_per(done);
-  mot_ramp.active_per = per;
-  set_mot_per_hw(per);
-  if (mot_ramp.ramp_left == 0U) {
-    mot_ramp.active_per = mot_ramp.end_per;
-    set_mot_per_hw(mot_ramp.end_per);
+  if (issued < mot_prof.accel_steps) {
+    v = mot_prof.v_slow +
+        (uint32_t)(((uint64_t)(mot_prof.v_cruise - mot_prof.v_slow) * issued) /
+                   mot_prof.accel_steps);
+  } else if (issued >= (mot_prof.total - mot_prof.decel_steps)) {
+    uint32_t into = issued - (mot_prof.total - mot_prof.decel_steps);
+
+    if (into > mot_prof.decel_steps) {
+      into = mot_prof.decel_steps;
+    }
+    v = mot_prof.v_cruise -
+        (uint32_t)(((uint64_t)(mot_prof.v_cruise - mot_prof.v_slow) * into) /
+                   mot_prof.decel_steps);
+  } else {
+    v = mot_prof.v_cruise;
   }
+  if (v < mot_prof.v_slow) {
+    v = mot_prof.v_slow;
+  }
+  per = mot_prof_per_from_rate(v);
+  mot_prof.active_per = per;
+  set_mot_per_hw(per);
 }
 
 static uint8_t mot_finish_stepping(void)
@@ -530,9 +728,14 @@ void mot_go_start(uint8_t dirs, uint16_t per, uint32_t steps)
     put_mot_nStep(0U);
     return;
   }
-  printk("\n\rGo [dir=%x:per=%x:steps=%x] ", dirs, per, (unsigned)steps);
-  set_dir_mot(dirs);
   mot_ramp_begin(per, steps);
+  printk("\n\rGo [dir=%x:per=%x:steps=%x] a=%x c=%x d=%x slow=%x ",
+         dirs, per, (unsigned)steps,
+         (unsigned)mot_prof.accel_steps,
+         (unsigned)(steps - mot_prof.accel_steps - mot_prof.decel_steps),
+         (unsigned)mot_prof.decel_steps,
+         (unsigned)mot_prof.slow_per);
+  set_dir_mot(dirs);
   ena_mot(1);
   num_Step = steps;
   TIM_ITConfig(MOT_STEP_TIM, TIM_IT_CC1, ENABLE);
@@ -554,8 +757,10 @@ void mot_go_chain(uint8_t dirs, uint16_t per, uint32_t steps)
 void set_mot_per(uint16_t per)
 {
   per = mot_clamp_per(per);
-  mot_ramp.ramp_left = 0U;
-  mot_ramp.active_per = per;
+  mot_prof.accel_steps = 0U;
+  mot_prof.decel_steps = 0U;
+  mot_prof.active_per = per;
+  mot_prof.cruise_per = per;
   set_mot_per_hw(per);
   printk("\n\r set_mot_per[%x]", per);
 }
@@ -653,8 +858,11 @@ NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
 NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
 NVIC_Init(&NVIC_InitStructure);
 
-mot_ramp.active_per = MAX_PER;
-mot_ramp.ramp_left = 0U;
+mot_prof.active_per = MAX_PER;
+mot_prof.accel_steps = 0U;
+mot_prof.decel_steps = 0U;
+mot_prof.total = 0U;
+mot_prof.issued = 0U;
 }
 
 ///===========================================================

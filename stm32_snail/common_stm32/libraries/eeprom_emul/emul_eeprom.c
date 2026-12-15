@@ -51,7 +51,7 @@ extern uint16_t VirtAddVarTab[NB_OF_VAR];
 
 FLASH_Status FLASH_EraseSector(uint32_t FLASH_Sector, uint8_t VoltageRange)
 {
-printk("\n\r FLASH_EraseSector[%x:%x] =>",FLASH_Sector, VoltageRange);
+///printk("\n\r FLASH_EraseSector[%x:%x] =>",FLASH_Sector, VoltageRange);
 
 return _FLASH_EraseSector(FLASH_Sector, VoltageRange);
 }
@@ -377,7 +377,7 @@ uint16_t ee_Write(uint16_t VirtAddress, uint16_t Data)
 static FLASH_Status EE_Format(void)
 {
   FLASH_Status FlashStatus = FLASH_COMPLETE;
-printk("\n\r +EE_Format!!! =");
+////printk("\n\r +EE_Format!!! =");
 
   /* Erase Page0 */
   FlashStatus = FLASH_EraseSector(PAGE0_ID, VOLTAGE_RANGE);

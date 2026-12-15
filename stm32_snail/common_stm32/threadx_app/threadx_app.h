@@ -30,7 +30,10 @@ UINT tx_app_queue_send(tx_app_queue_t *queue, const void *item, ULONG wait_ticks
 UINT tx_app_queue_receive(tx_app_queue_t *queue, void *item, ULONG wait_ticks);
 
 #define tx_app_yield()              tx_thread_relinquish()
-#define tx_app_critical_enter()     (void)tx_interrupt_control(TX_INT_DISABLE)
-#define tx_app_critical_exit()      (void)tx_interrupt_control(TX_INT_ENABLE)
+
+/* Save and restore the previous mask. Forcing TX_INT_ENABLE on exit turns
+   interrupts on inside tx_application_define, before the scheduler runs. */
+void tx_app_critical_enter(void);
+void tx_app_critical_exit(void);
 
 #endif /* THREADX_APP_H */
