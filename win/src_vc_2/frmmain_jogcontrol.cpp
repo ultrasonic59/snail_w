@@ -192,15 +192,14 @@ void frmMain::on_cmdStop_clicked()
     mCommandsWait.clear();
     mCommandsSent.clear();
 
-    // Jog cancel
+    /* Jog cancel, then feed hold. Homing only leaves on reset. */
     if(m_Protocol == PROT_GRBL1_1)
     {
         SerialIf_Write(QByteArray(1, char(0x85)));
+        SerialIf_Write(QByteArray(1, '!'));
     }
     else if(m_Protocol == PROT_GRIP)
     {
-        //QByteArray data(1, char(0x85));
-        //GrIP_Transmit(MSG_REALTIME_CMD, 0, (const uint8_t*)data.constData(), data.length());
         uint8_t c = 0x85;
         Pdu_t p = {&c, 1};
         GrIP_Transmit(MSG_REALTIME_CMD, 0, &p);

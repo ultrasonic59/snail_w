@@ -611,10 +611,10 @@ padding-right: 8;</string>
                      <number>5</number>
                     </property>
                     <property name="maxCount">
-                     <number>10</number>
+                     <number>5</number>
                     </property>
                     <property name="insertPolicy">
-                     <enum>QComboBox::InsertAtTop</enum>
+                     <enum>QComboBox::NoInsert</enum>
                     </property>
                    </widget>
                   </item>

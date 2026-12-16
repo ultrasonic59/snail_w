@@ -75,6 +75,8 @@ namespace Ui
     class frmMain;
 }
 
+class QLabel;
+
 
 struct CommandAttributes
 {
@@ -269,6 +271,9 @@ private:
     void ProcessGRBL2();
 
     void ProcessGRBL_ETH(QString data);
+    void applyStatusPosition(const QString &data);
+    void applyLimitSwitches(const QString &data);
+    QLabel *m_limSw[6];
 
     double toolZPosition();
 

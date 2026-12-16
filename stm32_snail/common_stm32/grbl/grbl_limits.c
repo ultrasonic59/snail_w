@@ -67,6 +67,14 @@ void limits_disable()
 uint8_t limits_get_state()
 {
   uint8_t limit_state = 0;
+  uint8_t idx;
+
+  /* Home switches are on the axis boards and come back in the status byte. */
+  for (idx = 0; idx < N_AXIS; idx++) {
+    if (st_can_axis_home_switch(idx)) {
+      limit_state |= (uint8_t)(1U << idx);
+    }
+  }
 /*
   uint16_t pin = GPIO_ReadPort(LIMIT_PIN_PORT) & LIMIT_MASK;
 
@@ -257,10 +265,11 @@ void limits_go_home(uint8_t cycle_mask)
     sys.step_control = STEP_CONTROL_EXECUTE_SYS_MOTION; // Set to execute homing motion and clear existing flags.
     st_prep_buffer(); // Prep and fill segment buffer from newly planned block.
     st_wake_up(); // Initiate motion
+    st_can_homing_phase_begin();
     do {
       if (approach) {
         // Check limit state. Lock out cycle axes when they change.
-        limit_state = limits_get_state();
+        limit_state = st_can_homing_switch_state(cycle_mask);
         for (idx=0; idx<N_AXIS; idx++) {
           if (axislock & step_pin[idx]) {
             if (limit_state & (1 << idx)) {
@@ -308,22 +317,45 @@ void limits_go_home(uint8_t cycle_mask)
 
       st_prep_buffer(); // Check and prep segment buffer. NOTE: Should take no longer than 200us.
 
+      if (!approach) {
+        if (((limits_get_state() & cycle_mask) == 0U) || st_can_homing_phase_late()) {
+          axislock = 0;
+        }
+      }
+
       // Exit routines: No time to run protocol_execute_realtime() in this loop.
-      if (sys_rt_exec_state & (EXEC_SAFETY_DOOR | EXEC_RESET | EXEC_CYCLE_STOP)) {
+      if (sys_rt_exec_state & (EXEC_SAFETY_DOOR | EXEC_RESET | EXEC_CYCLE_STOP | EXEC_FEED_HOLD | EXEC_MOTION_CANCEL)) {
         uint8_t rt_exec = sys_rt_exec_state;
+        uint8_t ignore_stop = 0;
         // Homing failure condition: Reset issued during cycle.
-        if (rt_exec & EXEC_RESET) { system_set_exec_alarm(EXEC_ALARM_HOMING_FAIL_RESET); }
+        if (rt_exec & (EXEC_RESET | EXEC_FEED_HOLD | EXEC_MOTION_CANCEL)) {
+          st_can_stop_axes();
+          system_set_exec_alarm(EXEC_ALARM_HOMING_FAIL_RESET);
+        }
         // Homing failure condition: Safety door was opened.
         if (rt_exec & EXEC_SAFETY_DOOR) { system_set_exec_alarm(EXEC_ALARM_HOMING_FAIL_DOOR); }
-        // Homing failure condition: Limit switch still engaged after pull-off motion
-        if (!approach && (limits_get_state() & cycle_mask)) { system_set_exec_alarm(EXEC_ALARM_HOMING_FAIL_PULLOFF); }
+        /* The seek's last status still shows the switch. Wait until it opens. */
+        if (!approach && (rt_exec & EXEC_CYCLE_STOP) &&
+            (limits_get_state() & cycle_mask) && !st_can_homing_phase_late()) {
+          system_clear_exec_state_flag(EXEC_CYCLE_STOP);
+          ignore_stop = 1U;
+        }
         // Homing failure condition: Limit switch not found during approach.
-        if (approach && (rt_exec & EXEC_CYCLE_STOP)) { system_set_exec_alarm(EXEC_ALARM_HOMING_FAIL_APPROACH); }
+        if (approach && (rt_exec & EXEC_CYCLE_STOP)) {
+          limit_state = st_can_homing_switch_state(cycle_mask);
+          for (idx=0; idx<N_AXIS; idx++) {
+            if ((axislock & step_pin[idx]) && (limit_state & (1 << idx))) {
+              axislock &= ~(step_pin[idx]);
+            }
+          }
+          sys.homing_axis_lock = axislock;
+          if (axislock) { system_set_exec_alarm(EXEC_ALARM_HOMING_FAIL_APPROACH); }
+        }
         if (sys_rt_exec_alarm) {
           mc_reset(); // Stop motors, if they are running.
           protocol_execute_realtime();
           return;
-        } else {
+        } else if (!ignore_stop) {
           // Pull-off motion complete. Disable CYCLE_STOP from executing.
           system_clear_exec_state_flag(EXEC_CYCLE_STOP);
           break;
@@ -333,10 +365,13 @@ void limits_go_home(uint8_t cycle_mask)
     #ifdef ENABLE_DUAL_AXIS
       } while ((STEP_MASK & axislock) || (sys.homing_axis_lock_dual));
     #else
+      delay_ms(1);
       } while (STEP_MASK & axislock);
     #endif
 
+    st_can_stop_axes();
     st_reset(); // Immediately force kill steppers and reset step segment buffer.
+    system_clear_exec_state_flag(EXEC_CYCLE_STOP);
     delay_ms(settings.homing_debounce_delay); // Delay to allow transient dynamics to dissipate.
 
     // Reverse direction and reset homing rate for locate cycle(s).

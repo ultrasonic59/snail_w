@@ -70,7 +70,7 @@ uint8_t gc_execute_line(char *line)
   st_can_debug_begin_line(line);
 #elif defined(GCODE_CONSOLE_LOG)
   if (line != NULL && line[0] != 0) {
-    printk("\r\nG:%s", line);
+    printk("\r\n GG:%s", line);
   }
 #endif
 
@@ -121,18 +121,26 @@ uint8_t gc_execute_line(char *line)
   int int_value = 0;
   uint16_t mantissa = 0;
 
-  if (gc_parser_flags & GC_PARSER_JOG_MOTION) { char_counter = 3; } // Start parsing after `$J=`
-  else { char_counter = 0; }
+  if (gc_parser_flags & GC_PARSER_JOG_MOTION) { 
+    char_counter = 3; 
+  } // Start parsing after `$J=`
+  else { 
+    char_counter = 0; 
+  }
 
   while (line[char_counter] != 0) { // Loop until no more g-code words in line.
 
     // Import the next g-code word, expecting a letter followed by a value. Otherwise, error out.
     letter = line[char_counter];
-    if((letter < 'A') || (letter > 'Z')) { FAIL(STATUS_EXPECTED_COMMAND_LETTER); } // [Expected word letter]
+    if((letter < 'A') || (letter > 'Z')) { 
+      FAIL(STATUS_EXPECTED_COMMAND_LETTER); 
+    } // [Expected word letter]
     char_counter++;
 
     //@ TODO changer le code de retour et interpreter les erreurs
-    if (!read_float(line, &char_counter, &value)) { FAIL(STATUS_BAD_NUMBER_FORMAT); } // [Expected word value]
+    if (!read_float(line, &char_counter, &value)) { 
+      FAIL(STATUS_BAD_NUMBER_FORMAT); 
+    } // [Expected word value]
 
     // Convert values to smaller uint8 significand and mantissa values for parsing this word.
     // NOTE: Mantissa is multiplied by 100 to catch non-integer command values. This is more
@@ -353,7 +361,10 @@ uint8_t gc_execute_line(char *line)
            words (I,J,K,L,P,R) have multiple connotations and/or depend on the issued commands. */
         switch(letter){
           // case 'D': // Not supported
-          case 'F': word_bit = WORD_F; gc_block.values.f = value; break;
+          case 'F': 
+            word_bit = WORD_F; 
+            gc_block.values.f = value; 
+            break;
           // case 'H': // Not supported
           case 'I':
             word_bit = WORD_I;
@@ -403,18 +414,33 @@ uint8_t gc_execute_line(char *line)
                }
 		gc_block.values.t = (uint8_t)int_value;
 		break;
-          case 'X': word_bit = WORD_X; gc_block.values.xyz[X_AXIS] = value; axis_words |= (1<<X_AXIS); break;
-          case 'Y': word_bit = WORD_Y; gc_block.values.xyz[Y_AXIS] = value; axis_words |= (1<<Y_AXIS); break;
-          case 'Z': word_bit = WORD_Z; gc_block.values.xyz[Z_AXIS] = value; axis_words |= (1<<Z_AXIS); break;
-          default: FAIL(STATUS_GCODE_UNSUPPORTED_COMMAND);
+          case 'X': 
+            word_bit = WORD_X; 
+            gc_block.values.xyz[X_AXIS] = value; 
+            axis_words |= (1<<X_AXIS); 
+            break;
+          case 'Y': 
+            word_bit = WORD_Y; 
+            gc_block.values.xyz[Y_AXIS] = value; 
+            axis_words |= (1<<Y_AXIS); break;
+          case 'Z': 
+            word_bit = WORD_Z; 
+            gc_block.values.xyz[Z_AXIS] = value; 
+            axis_words |= (1<<Z_AXIS); 
+            break;
+          default: 
+            FAIL(STATUS_GCODE_UNSUPPORTED_COMMAND);
         }
 
         // NOTE: Variable 'word_bit' is always assigned, if the non-command letter is valid.
-        if (bit_istrue(value_words,bit(word_bit))) { FAIL(STATUS_GCODE_WORD_REPEATED); } // [Word repeated]
+        if (bit_istrue(value_words,bit(word_bit))) { 
+          FAIL(STATUS_GCODE_WORD_REPEATED); } // [Word repeated]
         // Check for invalid negative values for words F, N, P, T, and S.
         // NOTE: Negative value check is done here simply for code-efficiency.
         if ( bit(word_bit) & (bit(WORD_F)|bit(WORD_N)|bit(WORD_P)|bit(WORD_T)|bit(WORD_S)) ) {
-          if (value < 0.0) { FAIL(STATUS_NEGATIVE_VALUE); } // [Word value cannot be negative]
+          if (value < 0.0) { 
+            FAIL(STATUS_NEGATIVE_VALUE); 
+          } // [Word value cannot be negative]
         }
         value_words |= bit(word_bit); // Flag to indicate parameter assigned.
 
@@ -1129,6 +1155,22 @@ uint8_t gc_execute_line(char *line)
       }
       break;
     case NON_MODAL_GO_HOME_0:
+      /* G28 X0 seeks the X limit switch on the axis board. Y and Z the same. */
+      if (axis_words && (sys.state != STATE_CHECK_MODE)) {
+        protocol_buffer_synchronize();
+        if (!sys.abort) {
+          sys.state = STATE_HOMING;
+          limits_go_home((uint8_t)axis_words);
+          protocol_execute_realtime();
+          if (!sys.abort) {
+            sys.state = STATE_IDLE;
+            gc_sync_position();
+            plan_sync_position();
+            st_go_idle();
+          }
+        }
+        break;
+      }
     case NON_MODAL_GO_HOME_1:
       // Move to intermediate position before going home. Obeys current coordinate system and offsets
       // and absolute and incremental modes.

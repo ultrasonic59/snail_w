@@ -578,6 +578,8 @@ extern void set_mot_rej(uint8_t rej);
 extern void set_mot_trq(uint8_t trq);
 extern uint8_t  get_mot_rej(void);
 extern uint8_t  get_mot_trq(void);
+extern uint8_t  get_mot_isgain(void);
+extern void set_mot_isgain(uint8_t rej);
 
 extern int send_char_dbg (int c) ;
 extern int get_byte_dbg(void) ;

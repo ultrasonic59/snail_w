@@ -28,6 +28,8 @@
 #include <QShortcut>
 #include <QAction>
 #include <QLayout>
+#include <QLabel>
+#include <QHBoxLayout>
 #include <QMimeData>
 #include <QtSerialPort/QSerialPort>
 #include <QtSerialPort/QSerialPortInfo>
@@ -169,7 +171,9 @@ frmMain::frmMain(QWidget *parent) :
     }
 #endif
 #ifndef UNIX
-    ui->cboCommand->setStyleSheet("QComboBox {padding: 2;} QComboBox::drop-down {width: 0; border-style: none;} QComboBox::down-arrow {image: url(noimg);	border-width: 0;}");
+    ui->cboCommand->setStyleSheet("QComboBox {padding: 2;}");
+    ui->cboCommand->setMaxCount(5);
+    ui->cboCommand->setMaxVisibleItems(5);
 #endif
 
     m_heightMapMode = false;
@@ -351,10 +355,46 @@ frmMain::frmMain(QWidget *parent) :
         loadFile(qApp->arguments().last());
     }
 
-    // Set white background for lcd panels
-    ui->txtWPosX->setStyleSheet("* {background-color:rgb(255, 255, 255);}");
-    ui->txtWPosY->setStyleSheet("* {background-color:rgb(255, 255, 255);}");
-    ui->txtWPosZ->setStyleSheet("* {background-color:rgb(255, 255, 255);}");
+    // Palette, not a stylesheet: a stylesheet on QLCDNumber clears the segments.
+    QPalette lcdPal;
+    lcdPal.setColor(QPalette::Window, QColor(255, 255, 255));
+    lcdPal.setColor(QPalette::WindowText, QColor(0, 0, 0));
+    foreach (QLCDNumber *lcd, QList<QLCDNumber*>() << ui->txtWPosX << ui->txtWPosY << ui->txtWPosZ) {
+        lcd->setStyleSheet(QString());
+        lcd->setAutoFillBackground(true);
+        lcd->setPalette(lcdPal);
+        lcd->setDigitCount(9);
+        lcd->display(0.0);
+    }
+
+    {
+        static const char *limNames[6] = { "X0", "X1", "Y0", "Y1", "Z0", "Z1" };
+        QWidget *limRow = new QWidget(ui->grpState);
+        QHBoxLayout *limLay = new QHBoxLayout(limRow);
+        QLabel *limCap = new QLabel(tr("Limits:"), limRow);
+        QFont limFont = limCap->font();
+
+        limLay->setContentsMargins(0, 0, 0, 0);
+        limLay->setSpacing(4);
+        limFont.setBold(true);
+        limCap->setFont(limFont);
+        limLay->addWidget(limCap);
+        for (int i = 0; i < 6; i++) {
+            QLabel *lbl = new QLabel(QString("%1 -").arg(limNames[i]), limRow);
+
+            if (i == 2 || i == 4) {
+                limLay->addSpacing(10);
+            }
+            lbl->setAlignment(Qt::AlignCenter);
+            lbl->setMinimumSize(52, 24);
+            lbl->setStyleSheet("QLabel { background-color: #eeeeee; color: #666666; border: 1px solid #bbbbbb; }");
+            lbl->setToolTip(tr("End switch %1. 1 = closed, 0 = open").arg(limNames[i]));
+            m_limSw[i] = lbl;
+            limLay->addWidget(lbl);
+        }
+        limLay->addStretch();
+        ui->verticalLayout_6->insertWidget(2, limRow);
+    }
 
     // Set green background for connect/send button
     ui->btnConnect->setPalette(QPalette(QColor(255, 140, 140)));
@@ -1250,6 +1290,9 @@ void frmMain::on_cmdZeroX_clicked()
 {
     m_settingZeroX = true;
 
+    if (m_lastGrblStatus == ALARM) {
+        sendCommand("$X", -1, m_settings->showUICommands());
+    }
     sendCommand("G92X0", -1, m_settings->showUICommands());
     sendCommand("$#", -2, m_settings->showUICommands());
 }
@@ -1258,6 +1301,9 @@ void frmMain::on_cmdZeroY_clicked()
 {
     m_settingZeroXY = true;
 
+    if (m_lastGrblStatus == ALARM) {
+        sendCommand("$X", -1, m_settings->showUICommands());
+    }
     sendCommand("G92Y0", -1, m_settings->showUICommands());
     sendCommand("$#", -2, m_settings->showUICommands());
 }
@@ -1266,6 +1312,9 @@ void frmMain::on_cmdZeroZ_clicked()
 {
     m_settingZeroZ = true;
 
+    if (m_lastGrblStatus == ALARM) {
+        sendCommand("$X", -1, m_settings->showUICommands());
+    }
     sendCommand("G92Z0", -1, m_settings->showUICommands());
     sendCommand("$#", -2, m_settings->showUICommands());
 }
@@ -1864,6 +1913,7 @@ void frmMain::onCboCommandReturnPressed()
     if (command.isEmpty())
         return;
 
+    ui->cboCommand->storeText();
     ui->cboCommand->setCurrentText("");
     sendCommand(command, -1);
 }

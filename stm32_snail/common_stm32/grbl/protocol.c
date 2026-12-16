@@ -110,8 +110,9 @@ void protocol_main_loop()
         	res = read_parameter_setting(&line[0], &counter, _setup.parameters, &index);
         	if (res) report_status_message(res);
         	counter = 0;
-        } else if (sys.state & (STATE_ALARM | STATE_JOG)) {
-          // Everything else is gcode. Block if in alarm or jog mode.
+        } else if ((sys.state & (STATE_ALARM | STATE_JOG)) &&
+                   !((line[0] == 'G') && (line[1] == '9') && (line[2] == '2'))) {
+          /* G92 (Zero) still applies while jogging or in alarm. Other g-code stays locked. */
           report_status_message(STATUS_SYSTEM_GC_LOCK);
         } else {
           // Parse and execute g-code block.
@@ -257,6 +258,7 @@ void protocol_exec_rt_system()
 
     // Execute system abort.
     if (rt_exec & EXEC_RESET) {
+      st_can_stop_axes();
       sys.abort = true;  // Only place this is set true.
       return; // Nothing else to do but exit.
     }
@@ -270,6 +272,9 @@ void protocol_exec_rt_system()
     // NOTE: Once hold is initiated, the system immediately enters a suspend state to block all
     // main program processes until either reset or resumed. This ensures a hold completes safely.
     if (rt_exec & (EXEC_MOTION_CANCEL | EXEC_FEED_HOLD | EXEC_SAFETY_DOOR | EXEC_SLEEP)) {
+      if (rt_exec & (EXEC_MOTION_CANCEL | EXEC_FEED_HOLD)) {
+        st_can_stop_axes();
+      }
 
       // State check for allowable states for hold methods.
       if (!(sys.state & (STATE_ALARM | STATE_CHECK_MODE))) {
@@ -527,6 +532,18 @@ void protocol_exec_rt_system()
   // Reload step segment buffer
   if (sys.state & (STATE_CYCLE | STATE_HOLD | STATE_SAFETY_DOOR | STATE_HOMING | STATE_SLEEP| STATE_JOG)) {
     st_prep_buffer();
+  }
+
+  /* Prep raises CYCLE_STOP at the end of this pass. Apply it now so the
+     next line, including G92, sees Idle. */
+  if (sys_rt_exec_state & EXEC_CYCLE_STOP) {
+    static uint8_t cycle_stop_reenter;
+
+    if (!cycle_stop_reenter) {
+      cycle_stop_reenter = 1U;
+      protocol_exec_rt_system();
+      cycle_stop_reenter = 0U;
+    }
   }
 
   if (sys.prev_state == STATE_CYCLE && sys.state == STATE_IDLE) {

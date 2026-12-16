@@ -41,6 +41,24 @@ void st_generate_step_dir_invert_masks();
 // Reset the stepper subsystem variables
 void st_reset();
 
+/* 1 when the axis home switch reported over CAN is closed. */
+uint8_t st_can_axis_home_switch(uint8_t axis);
+
+/* Axes in cycle_mask whose switch in the current homing direction is closed. */
+uint8_t st_can_homing_switch_state(uint8_t cycle_mask);
+
+/* End switches from the axis status byte: bit0 = conc0, bit1 = conc1. */
+uint8_t st_can_axis_conc(uint8_t axis);
+
+/* Stop every axis motor now. */
+void st_can_stop_axes(void);
+
+/* Mark the start of one homing seek or pull-off. */
+void st_can_homing_phase_begin(void);
+
+/* 1 when the current homing phase has run long enough to leave the switch. */
+uint8_t st_can_homing_phase_late(void);
+
 // Changes the run state of the step segment buffer to execute the special parking motion.
 void st_parking_setup_buffer();
 

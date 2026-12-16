@@ -30,6 +30,82 @@
 #define _CRT_SECURE_NO_WARNINGS 1
 
 
+void frmMain::applyLimitSwitches(const QString &data)
+{
+    static const char *names[6] = { "X0", "X1", "Y0", "Y1", "Z0", "Z1" };
+    static QRegExp rx("Cn:X([01])([01])Y([01])([01])Z([01])([01])");
+
+    if (rx.indexIn(data) == -1) {
+        return;
+    }
+    for (int i = 0; i < 6; i++) {
+        QLabel *lbl = m_limSw[i];
+        bool closed = rx.cap(i + 1) == "1";
+
+        if (!lbl) {
+            continue;
+        }
+        lbl->setText(QString("%1 %2").arg(names[i]).arg(closed ? "1" : "0"));
+        if (closed) {
+            lbl->setStyleSheet("QLabel { background-color: #d32f2f; color: white; border: 1px solid #9a0007; font-weight: bold; }");
+        } else {
+            lbl->setStyleSheet("QLabel { background-color: #c8e6c9; color: #1b5e20; border: 1px solid #81c784; }");
+        }
+    }
+}
+
+void frmMain::applyStatusPosition(const QString &data)
+{
+    static QVector3D workOffset;
+
+    applyLimitSwitches(data);
+    static QRegExp wcoRx("WCO:([^,]*),([^,]*),([^,^>^|]*)");
+    static QRegExp mposRx("MPos:([^,]*),([^,]*),([^,^>^|]*)");
+    static QRegExp wposRx("WPos:([^,]*),([^,]*),([^,^>^|]*)");
+
+    if (wcoRx.indexIn(data) != -1) {
+        workOffset = QVector3D(wcoRx.cap(1).toDouble(), wcoRx.cap(2).toDouble(), wcoRx.cap(3).toDouble());
+    }
+
+    int prec = m_settings->units() == 0 ? 3 : 4;
+    double mx = 0.0;
+    double my = 0.0;
+    double mz = 0.0;
+    double wx = 0.0;
+    double wy = 0.0;
+    double wz = 0.0;
+    bool havePos = false;
+
+    if (mposRx.indexIn(data) != -1) {
+        mx = mposRx.cap(1).toDouble();
+        my = mposRx.cap(2).toDouble();
+        mz = mposRx.cap(3).toDouble();
+        wx = mx - workOffset.x();
+        wy = my - workOffset.y();
+        wz = mz - workOffset.z();
+        havePos = true;
+    } else if (wposRx.indexIn(data) != -1) {
+        wx = wposRx.cap(1).toDouble();
+        wy = wposRx.cap(2).toDouble();
+        wz = wposRx.cap(3).toDouble();
+        mx = wx + workOffset.x();
+        my = wy + workOffset.y();
+        mz = wz + workOffset.z();
+        havePos = true;
+    }
+
+    if (!havePos) {
+        return;
+    }
+
+    ui->txtMPosX->setText(QString::number(mx, 'f', prec));
+    ui->txtMPosY->setText(QString::number(my, 'f', prec));
+    ui->txtMPosZ->setText(QString::number(mz, 'f', prec));
+    ui->txtWPosX->display(QString::number(wx, 'f', prec));
+    ui->txtWPosY->display(QString::number(wy, 'f', prec));
+    ui->txtWPosZ->display(QString::number(wz, 'f', prec));
+}
+
 void frmMain::ProcessGRBL1_1()
 {
     while(SerialIf_CanReadLine())
@@ -57,15 +133,11 @@ void frmMain::ProcessGRBL1_1()
             int status = -1;
 
             m_statusReceived = true;
-
-            // Update machine coordinates
-            static QRegExp mpx("MPos:([^,]*),([^,]*),([^,^>^|]*)");
-            if(mpx.indexIn(data) != -1)
-            {
-                ui->txtMPosX->setText(mpx.cap(1));
-                ui->txtMPosY->setText(mpx.cap(2));
-                ui->txtMPosZ->setText(mpx.cap(3));
+            if (!m_resetCompleted) {
+                m_resetCompleted = true;
+                m_reseting = false;
             }
+            applyStatusPosition(data);
 
             // Status
             static QRegExp stx("<([^,^>^|]*)");
@@ -86,9 +158,9 @@ void frmMain::ProcessGRBL1_1()
                 // Update controls
                 ui->cmdRestoreOrigin->setEnabled(status == IDLE);
                 ui->cmdSafePosition->setEnabled(status == IDLE);
-                ui->cmdZeroX->setEnabled(status == IDLE);
-                ui->cmdZeroY->setEnabled(status == IDLE);
-                ui->cmdZeroZ->setEnabled(status == IDLE);
+                ui->cmdZeroX->setEnabled(status == IDLE || status == ALARM || status == JOG || status == UNKNOWN);
+                ui->cmdZeroY->setEnabled(status == IDLE || status == ALARM || status == JOG || status == UNKNOWN);
+                ui->cmdZeroZ->setEnabled(status == IDLE || status == ALARM || status == JOG || status == UNKNOWN);
                 ui->chkTestMode->setEnabled(status != RUN && !m_processingFile);
                 ui->chkTestMode->setChecked(status == CHECK);
                 ui->cmdFilePause->setChecked(status == HOLD0 || status == HOLD1 || status == QUEUE);
@@ -189,21 +261,6 @@ void frmMain::ProcessGRBL1_1()
                     }
                 }
             }
-
-            // Store work offset
-            static QVector3D workOffset;
-            static QRegExp wpx("WCO:([^,]*),([^,]*),([^,^>^|]*)");
-
-            if(wpx.indexIn(data) != -1)
-            {
-                workOffset = QVector3D(wpx.cap(1).toDouble(), wpx.cap(2).toDouble(), wpx.cap(3).toDouble());
-            }
-
-            // Update work coordinates
-            int prec = m_settings->units() == 0 ? 3 : 4;
-            ui->txtWPosX->display(QString::number(ui->txtMPosX->text().toDouble() - workOffset.x(), 'f', prec));
-            ui->txtWPosY->display(QString::number(ui->txtMPosY->text().toDouble() - workOffset.y(), 'f', prec));
-            ui->txtWPosZ->display(QString::number(ui->txtMPosZ->text().toDouble() - workOffset.z(), 'f', prec));
 
             // Update tool position
             QVector3D toolPosition;
@@ -835,15 +892,11 @@ void frmMain::ProcessGRBL_ETH(QString data)
             int status = -1;
 
             m_statusReceived = true;
-
-            // Update machine coordinates
-            static QRegExp mpx("MPos:([^,]*),([^,]*),([^,^>^|]*)");
-            if(mpx.indexIn(data) != -1)
-            {
-                ui->txtMPosX->setText(mpx.cap(1));
-                ui->txtMPosY->setText(mpx.cap(2));
-                ui->txtMPosZ->setText(mpx.cap(3));
+            if (!m_resetCompleted) {
+                m_resetCompleted = true;
+                m_reseting = false;
             }
+            applyStatusPosition(data);
 
             // Status
             static QRegExp stx("<([^,^>^|]*)");
@@ -864,9 +917,9 @@ void frmMain::ProcessGRBL_ETH(QString data)
                 // Update controls
                 ui->cmdRestoreOrigin->setEnabled(status == IDLE);
                 ui->cmdSafePosition->setEnabled(status == IDLE);
-                ui->cmdZeroX->setEnabled(status == IDLE);
-                ui->cmdZeroY->setEnabled(status == IDLE);
-                ui->cmdZeroZ->setEnabled(status == IDLE);
+                ui->cmdZeroX->setEnabled(status == IDLE || status == ALARM || status == JOG || status == UNKNOWN);
+                ui->cmdZeroY->setEnabled(status == IDLE || status == ALARM || status == JOG || status == UNKNOWN);
+                ui->cmdZeroZ->setEnabled(status == IDLE || status == ALARM || status == JOG || status == UNKNOWN);
                 ui->chkTestMode->setEnabled(status != RUN && !m_processingFile);
                 ui->chkTestMode->setChecked(status == CHECK);
                 ui->cmdFilePause->setChecked(status == HOLD0 || status == HOLD1 || status == QUEUE);
@@ -967,21 +1020,6 @@ void frmMain::ProcessGRBL_ETH(QString data)
                     }
                 }
             }
-
-            // Store work offset
-            static QVector3D workOffset;
-            static QRegExp wpx("WCO:([^,]*),([^,]*),([^,^>^|]*)");
-
-            if(wpx.indexIn(data) != -1)
-            {
-                workOffset = QVector3D(wpx.cap(1).toDouble(), wpx.cap(2).toDouble(), wpx.cap(3).toDouble());
-            }
-
-            // Update work coordinates
-            int prec = m_settings->units() == 0 ? 3 : 4;
-            ui->txtWPosX->display(QString::number(ui->txtMPosX->text().toDouble() - workOffset.x(), 'f', prec));
-            ui->txtWPosY->display(QString::number(ui->txtMPosY->text().toDouble() - workOffset.y(), 'f', prec));
-            ui->txtWPosZ->display(QString::number(ui->txtMPosZ->text().toDouble() - workOffset.z(), 'f', prec));
 
             // Update tool position
             QVector3D toolPosition;

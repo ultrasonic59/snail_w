@@ -117,15 +117,33 @@ if(check_push_key_dbg())
    case 'T':
      {
      int tmp;
-///     tmp= get_mot_trq();
-     printk("\n\r==== input trq dec \n\r");
+     tmp= get_mot_trq();
+     printk("\n\r==== input trq dec [%d]\n\r", tmp);
      scanf("%d",&tmp);
      set_mot_trq(tmp);
      }
      break;
+   case 'i':
+     {
+     uint8_t tmp;
+     tmp= get_mot_isgain();
+     printk("\n\r isgain[%d] ",tmp);
+     }
+     break;
+   case 'I':
+     {
+     int tmp;
+     tmp= get_mot_isgain();
+     printk("\n\r==== input isgain dec [%d]\n\r", tmp);
+     scanf("%d",&tmp);
+     set_mot_isgain(tmp);
+     }
+     break;
 
+ 
    }
   btst = get_conc_n();
+  mot_rej=get_mot_rej();
 
   printk("\n\r nstep[%d] dir[%x] Mot_rej[%x] chk_conc[%x] conc=[%x]",nstep,dir,mot_rej,ena_check_conc,btst);
   set_dir_mot(dir);
@@ -343,6 +361,7 @@ t_ctrl_reg->MODE=rej;
 mot_spi_wr(ADDR_MOT_CTRL,tmp);
 
 printk("\n\r set_mot_rej[%x]",rej);
+EE_Wr(ADDR_EEPROM_MOT_CTRL,tmp);
 
 tmp=mot_spi_rd(ADDR_MOT_CTRL);
 }
@@ -380,6 +399,32 @@ tmp=mot_spi_rd(ADDR_MOT_TORQUE);
 rez=t_trq_reg->TORQUE;
 return rez;
 }
+uint8_t  get_mot_isgain(void)
+{
+uint16_t tmp;
+uint8_t rez;
+CTRL_Register_t *t_ctrl_reg=(CTRL_Register_t*)&tmp;
+tmp=mot_spi_rd(ADDR_MOT_CTRL);
+rez=t_ctrl_reg->ISGAIN;
+return rez;
+}
+void set_mot_isgain(uint8_t rej)
+{
+uint16_t tmp;
+CTRL_Register_t *t_ctrl_reg=(CTRL_Register_t*)&tmp;
+tmp=mot_spi_rd(ADDR_MOT_CTRL);
+
+t_ctrl_reg->ISGAIN=rej;
+mot_spi_wr(ADDR_MOT_CTRL,tmp);
+
+printk("\n\r set_ISGAIN[%x]",rej);
+
+tmp=mot_spi_rd(ADDR_MOT_CTRL);
+printk("\n\r MOT_CTRL[%x]",tmp);
+EE_Wr(ADDR_EEPROM_MOT_CTRL,tmp);
+
+}
+
 
 void print_mot_reg(void)
 {
@@ -924,14 +969,15 @@ if(cur_step_out)
 else
 {
   ///=====check conc =========
+  /* dir 0 stops on conc0, dir 1 on conc1. */
   if((cur_mot_dir&0x1)==0)
     {
-      if((tconc & MASK_CON1) !=0x0)
+      if((tconc & MASK_CON0) !=0x0)
            num_Step=0;
     }
   else
      {
-     if((tconc & MASK_CON0) !=0x0)
+     if((tconc & MASK_CON1) !=0x0)
            num_Step=0;
      }
   if(num_Step==0){

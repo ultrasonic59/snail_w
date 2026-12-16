@@ -528,6 +528,20 @@ void report_realtime_status()
     }
   #endif
 
+  {
+    static const char cn_axis[3] = { 'X', 'Y', 'Z' };
+    uint8_t cn_i;
+
+    sprintf(str_report + strlen(str_report), "|Cn:");
+    for (cn_i = 0; cn_i < N_AXIS && cn_i < 3U; cn_i++) {
+      uint8_t cn = st_can_axis_conc(cn_i);
+      sprintf(str_report + strlen(str_report), "%c%c%c",
+        cn_axis[cn_i],
+        (cn & 1U) ? '1' : '0',
+        (cn & 2U) ? '1' : '0');
+    }
+  }
+
   #ifdef REPORT_FIELD_WORK_COORD_OFFSET
     if (sys.report_wco_counter > 0) { sys.report_wco_counter--; }
     else {

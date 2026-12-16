@@ -53,9 +53,7 @@ typedef struct {
 static volatile uint8_t st_can_axis_state[N_AXIS];
 static volatile uint8_t st_can_go_ack_mask;
 static volatile uint8_t st_can_axis_present_mask;
-static volatile uint8_t st_can_axis_seen_mask;
 static uint32_t st_can_axis_last_seen_ms[N_AXIS];
-static uint32_t st_can_stat_req_ms[N_AXIS];
 #endif
 
 typedef struct {
@@ -81,6 +79,8 @@ static uint8_t can_batch_dirs;
 static uint8_t can_batch_direction_bits;
 static uint8_t can_batch_active;
 static uint8_t st_can_await_idle;
+static uint32_t st_can_await_deadline;
+static uint32_t st_can_go_ms;
 static st_block_t *can_batch_block;
 static float st_can_block_accel;
 
@@ -204,12 +204,79 @@ static void st_bresenham_one_step(uint32_t axis_steps[N_AXIS])
 
 static uint8_t st_can_go_dirs_for_axis(uint8_t axis, uint8_t direction_bits)
 {
+  uint8_t bit = (uint8_t)get_direction_pin_mask(axis);
   uint8_t dirs = (uint8_t)(direction_bits ^ dir_port_invert_mask);
 
-  if (dirs & (uint8_t)get_direction_pin_mask(axis)) {
+  /* X and Z motors run the other way. Jog and G28 share this bit. */
+  if (axis == X_AXIS || axis == Z_AXIS) {
+    dirs ^= bit;
+  }
+  if (dirs & bit) {
     return 1U;
   }
   return 0U;
+}
+
+/* Either end switch counts. The axis stops itself on the one in its path. */
+uint8_t st_can_axis_home_switch(uint8_t axis)
+{
+  if (axis >= N_AXIS) {
+    return 0U;
+  }
+  return ((st_can_axis_state[axis] & 0x30U) != 0U) ? 1U : 0U;
+}
+
+/* conc0 is status bit 4, conc1 is status bit 5. */
+uint8_t st_can_axis_conc(uint8_t axis)
+{
+  uint8_t state;
+
+  if (axis >= N_AXIS) {
+    return 0U;
+  }
+  state = st_can_axis_state[axis];
+  return (uint8_t)((state >> 4) & 0x3U);
+}
+
+/* Axis step IRQ stops itself: dir 0 on conc0, dir 1 on conc1. */
+uint8_t st_can_homing_switch_state(uint8_t cycle_mask)
+{
+  plan_block_t *block;
+  uint8_t dirs = 0U;
+  uint8_t idx;
+  uint8_t state = 0U;
+
+  block = plan_get_system_motion_block();
+  if (block != NULL) {
+    dirs = (uint8_t)block->direction_bits;
+  }
+  for (idx = 0; idx < N_AXIS; idx++) {
+    uint8_t dir;
+    uint8_t mask;
+
+    if ((cycle_mask & (uint8_t)(1U << idx)) == 0U) {
+      continue;
+    }
+    dir = st_can_go_dirs_for_axis(idx, dirs);
+    /* conc0 is status 0x10, conc1 is 0x20. Same switch the axis stops on. */
+    mask = (dir == 0U) ? 0x10U : 0x20U;
+    if ((st_can_axis_state[idx] & mask) != 0U) {
+      state |= (uint8_t)(1U << idx);
+    }
+  }
+  return state;
+}
+
+static uint32_t st_can_homing_phase_ms;
+
+void st_can_homing_phase_begin(void)
+{
+  st_can_homing_phase_ms = HAL_GetTick();
+}
+
+uint8_t st_can_homing_phase_late(void)
+{
+  return ((HAL_GetTick() - st_can_homing_phase_ms) > 3000U) ? 1U : 0U;
 }
 
 static void can_send_axis_go(uint8_t axis, uint8_t dirs, uint16_t step_per, uint32_t steps)
@@ -288,7 +355,6 @@ static void st_can_mark_axis_present(uint8_t idx)
 {
   uint8_t axis_bit = st_can_axis_bit(idx);
 
-  st_can_axis_seen_mask |= axis_bit;
   st_can_axis_present_mask |= axis_bit;
   st_can_axis_last_seen_ms[idx] = HAL_GetTick();
 }
@@ -309,12 +375,6 @@ static void st_can_presence_tick(void)
         st_can_axis_present_mask &= (uint8_t)~axis_bit;
         st_can_axis_state[idx] = ST_CAN_STATE_IDLE;
       }
-      continue;
-    }
-    if ((st_can_axis_seen_mask & axis_bit) == 0U &&
-        st_can_stat_req_ms[idx] != 0U &&
-        (now - st_can_stat_req_ms[idx]) >= (uint32_t)CAN_AXIS_STAT_RSP_MS) {
-      st_can_axis_seen_mask |= axis_bit;
     }
   }
 }
@@ -328,8 +388,6 @@ void st_can_master_poll_stat(void)
 {
   uint8_t cmd[2];
   uint8_t brd_mask = (uint8_t)CAN_WAIT_AXIS_MASK;
-  uint8_t idx;
-  uint32_t now = HAL_GetTick();
 
   if (brd_mask == 0U) {
     return;
@@ -337,11 +395,6 @@ void st_can_master_poll_stat(void)
 
   cmd[0] = GET_STAT_CMD;
   cmd[1] = brd_mask;
-  for (idx = 0; idx < N_AXIS; idx++) {
-    if ((brd_mask & (uint8_t)(1U << idx)) != 0U) {
-      st_can_stat_req_ms[idx] = now;
-    }
-  }
   set_ena_mot(1U);
   can_master_tx((uint32_t)(brd_mask << 5), cmd, 2U);
   st_can_presence_tick();
@@ -361,10 +414,7 @@ static uint8_t st_can_filter_move_mask(uint8_t move_mask)
     if (!ST_CAN_AXIS_ENABLED(idx)) {
       continue;
     }
-    if ((st_can_axis_seen_mask & axis_bit) != 0U &&
-        (st_can_axis_present_mask & axis_bit) == 0U) {
-      continue;
-    }
+    /* GO is sent to every enabled axis. A missed status reply keeps the move. */
     filtered |= axis_bit;
   }
   return filtered;
@@ -378,13 +428,7 @@ static uint8_t st_can_wait_move_mask(uint8_t move_mask)
 #if CAN_PIPELINE_GO
 static int st_can_axis_should_send(uint8_t axis)
 {
-  uint8_t axis_bit = st_can_axis_bit(axis);
-
   if (!ST_CAN_AXIS_ENABLED(axis)) {
-    return 0;
-  }
-  if ((st_can_axis_seen_mask & axis_bit) != 0U &&
-      (st_can_axis_present_mask & axis_bit) == 0U) {
     return 0;
   }
   return 1;
@@ -735,6 +779,8 @@ static void st_can_defer_transmit(void)
     can_defer_go_t *go = &can_defer_go[i];
     uint8_t idx;
 
+    uint32_t block_ms = 0U;
+
     major = 0U;
     for (idx = 0; idx < N_AXIS; idx++) {
       if (go->steps[idx] > major) {
@@ -742,15 +788,24 @@ static void st_can_defer_transmit(void)
       }
     }
     for (idx = 0; idx < N_AXIS; idx++) {
+      uint16_t axis_per;
+      uint32_t axis_ms;
+
       if ((go->move_mask & st_can_axis_bit(idx)) == 0U || go->steps[idx] == 0U) {
         continue;
       }
       st_can_axis_state[idx] = ST_CAN_STATE_MOVE;
-      can_send_axis_go(idx, go->dirs,
-                       st_can_axis_step_per(go->step_per, go->steps[idx], major),
-                       go->steps[idx]);
+      axis_per = st_can_axis_step_per(go->step_per, go->steps[idx], major);
+      can_send_axis_go(idx, go->dirs, axis_per, go->steps[idx]);
+      axis_ms = st_can_segment_time_ms(axis_per, go->steps[idx]);
+      if (axis_ms > block_ms) {
+        block_ms = axis_ms;
+      }
     }
+    /* Cruise time plus the axis accel and brake. */
+    st_can_go_ms += block_ms + 1000U;
   }
+  st_can_await_deadline = HAL_GetTick() + st_can_go_ms;
 }
 
 /* Hand queued GOs to the axes and remember that the cycle is still running.
@@ -1138,6 +1193,28 @@ static void st_can_batch_reset(void)
   can_batch_block = NULL;
 }
 
+void st_can_stop_axes(void)
+{
+#ifndef CAN_SEND_DEBUG
+  uint8_t idx;
+  uint8_t cmd = 0x0FU;
+
+  can_defer_n = 0U;
+  st_can_await_idle = 0U;
+  st_can_go_ms = 0U;
+  st_can_batch_reset();
+  for (idx = 0; idx < N_AXIS; idx++) {
+    if (!ST_CAN_AXIS_ENABLED(idx)) {
+      continue;
+    }
+    can_master_tx((uint32_t)((1U << idx) << 5), &cmd, 1U);
+    st_can_axis_state[idx] = ST_CAN_STATE_IDLE;
+  }
+#else
+  (void)0;
+#endif
+}
+
 static void st_can_batch_flush(uint8_t wait_done);
 
 #if CAN_PIPELINE_GO
@@ -1389,6 +1466,7 @@ static uint8_t st_prep_busy;
    idle, without holding the serial reader inside the move. */
 static void st_can_service_cycle_idle(void)
 {
+  st_can_master_service_rx();
   if (!st_can_await_idle) {
     return;
   }
@@ -1405,18 +1483,87 @@ static void st_can_service_cycle_idle(void)
     st_can_presence_tick();
     wait_mask = st_can_wait_move_mask((uint8_t)CAN_WAIT_AXIS_MASK);
     if (wait_mask != 0U) {
+      uint8_t axis_busy = 0U;
+
       for (idx = 0; idx < N_AXIS; idx++) {
         if ((wait_mask & st_can_axis_bit(idx)) && !st_can_axis_is_idle(idx)) {
-          return;
+          axis_busy = 1U;
+          break;
         }
+      }
+      /* A lost idle status must not leave Grbl in Jog/Run, or G92 is rejected. */
+      if (axis_busy && (int32_t)(HAL_GetTick() - st_can_await_deadline) < 0) {
+        return;
       }
     }
   }
 #endif
 #endif
+  /* Homing must reach the switch. A stale idle status is not the end of the seek. */
+  if (sys.state == STATE_HOMING) {
+    plan_block_t *block = plan_get_system_motion_block();
+    uint8_t mask = 0U;
+    uint8_t idx;
+
+    if (block != NULL) {
+      for (idx = 0; idx < N_AXIS; idx++) {
+        if (block->steps[idx] != 0U) {
+          mask |= (uint8_t)(1U << idx);
+        }
+      }
+    }
+    if (mask != 0U && st_can_homing_switch_state(mask) == 0U &&
+        (int32_t)(HAL_GetTick() - st_can_await_deadline) < 0) {
+      return;
+    }
+  }
   st_can_await_idle = 0U;
+  st_can_go_ms = 0U;
   st_go_idle();
   system_set_exec_state_flag(EXEC_CYCLE_STOP);
+}
+
+/* One GO for the whole homing move. Segmenting max travel delays the command. */
+static void st_can_release_system_motion(void)
+{
+  uint32_t axis_steps[N_AXIS];
+  uint8_t idx;
+  uint32_t major = 0U;
+  float rate;
+  float steps_per_mm;
+  float cycles;
+  uint32_t per;
+
+  if (pl_block == NULL || pl_block->millimeters <= 0.0f) {
+    return;
+  }
+  for (idx = 0; idx < N_AXIS; idx++) {
+    axis_steps[idx] = pl_block->steps[idx];
+    if (axis_steps[idx] > major) {
+      major = axis_steps[idx];
+    }
+  }
+  if (major == 0U) {
+    return;
+  }
+  rate = pl_block->programmed_rate;
+  if (rate < 1.0f) {
+    rate = 1.0f;
+  }
+  steps_per_mm = (float)pl_block->step_event_count / pl_block->millimeters;
+  if (steps_per_mm < 1.0f) {
+    steps_per_mm = 1.0f;
+  }
+  cycles = ((float)TICKS_PER_MICROSECOND * 1000000.0f * 60.0f) / (rate * steps_per_mm);
+  per = (uint32_t)((cycles + (float)CAN_STEP_PER_PRESCALE - 1.0f) / (float)CAN_STEP_PER_PRESCALE);
+  if (per < 1U) {
+    per = 1U;
+  }
+  if (per > 65535U) {
+    per = 65535U;
+  }
+  st_send_segment_can((uint8_t)pl_block->direction_bits, (uint16_t)per, axis_steps, 0U);
+  st_can_release_go();
 }
 
 void st_prep_buffer()
@@ -1491,6 +1638,13 @@ void st_prep_buffer()
         st_prep_block->steps_per_mm = pl_block->step_event_count / pl_block->millimeters;
         for (idx=0; idx<N_AXIS; idx++) {
           st_prep_block->planner_steps[idx] = pl_block->steps[idx];
+        }
+        if ((sys.state == STATE_HOMING) &&
+            (sys.step_control & STEP_CONTROL_EXECUTE_SYS_MOTION)) {
+          st_can_release_system_motion();
+          bit_true(sys.step_control, STEP_CONTROL_END_MOTION);
+          pl_block = NULL;
+          goto can_execute_exit;
         }
         prep.req_mm_increment = REQ_MM_INCREMENT_SCALAR/prep.step_per_mm;
         prep.dt_remainder = 0.0; // Reset for new segment block
@@ -1865,6 +2019,9 @@ void st_prep_buffer()
         // The planner block is complete. All steps are set to be executed in the segment buffer.
         if (sys.step_control & STEP_CONTROL_EXECUTE_SYS_MOTION) {
           bit_true(sys.step_control,STEP_CONTROL_END_MOTION);
+          /* Homing is not a queued planner block. Drop it so the GO is sent
+             and the idle check can finish the cycle. */
+          pl_block = NULL;
           goto can_execute_exit;
         }
         pl_block = NULL; // Set pointer to indicate check and load next planner block.
@@ -1974,6 +2131,9 @@ void st_reset()
   st_can_batch_reset();
   can_batch_block_index = 0xFFU;
   memset(can_batch_sent_steps, 0, sizeof(can_batch_sent_steps));
+  st_can_await_idle = 0U;
+  st_can_go_ms = 0U;
+  st_can_await_deadline = 0U;
 
 #ifndef CAN_SEND_DEBUG
   {
@@ -1981,11 +2141,9 @@ void st_reset()
     for (idx = 0; idx < N_AXIS; idx++) {
       st_can_axis_state[idx] = ST_CAN_STATE_IDLE;
       st_can_axis_last_seen_ms[idx] = 0U;
-      st_can_stat_req_ms[idx] = 0U;
     }
     st_can_go_ack_mask = 0;
     st_can_axis_present_mask = 0;
-    st_can_axis_seen_mask = 0;
     st_can_master_poll_stat();
   }
 #endif

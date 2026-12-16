@@ -107,7 +107,7 @@ int can_master_tx(uint32_t id, const uint8_t *data, uint8_t len)
   msg.type = DATA_FRAME;
   memcpy(msg.data, data, len);
 
-  if (data[0] == CAN_GET_STAT_CMD) {
+  if (data[0] == CAN_GET_STAT_CMD || data[0] == 0x0FU) {
     CAN_wrMsg(&msg);
     return 0;
   }

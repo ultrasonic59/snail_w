@@ -186,7 +186,17 @@ uint8_t system_execute_line(char *line)
     default :
       // Block any system command that requires the state as IDLE/ALARM. (i.e. EEPROM, homing)
       if ( !(sys.state == STATE_IDLE || sys.state == STATE_ALARM) ) {
-        return(STATUS_IDLE_ERROR);
+        /* Home from a jog: stop the jog, then run the homing cycle. */
+        if ((sys.state == STATE_JOG) && (line[1] == 'H') && (line[2] == 0)) {
+          plan_reset();
+          st_reset();
+          gc_sync_position();
+          plan_sync_position();
+          sys.suspend = SUSPEND_DISABLE;
+          sys.state = STATE_IDLE;
+        } else {
+          return(STATUS_IDLE_ERROR);
+        }
       }
       switch( line[1] ) {
         case '#' : // Print Grbl NGC parameters
