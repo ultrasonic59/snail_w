@@ -11,5 +11,6 @@ int16_t val;   ///temper
 extern void UART_ENC_IRQHandler(void);
 extern uint8_t uart_send_buff(uint8_t *buff, uint16_t len);
 extern void UART_ENC_Init(void);
+extern volatile uint8_t enc_seen;
 
 #endif

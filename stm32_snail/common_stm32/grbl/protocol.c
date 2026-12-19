@@ -298,7 +298,18 @@ void protocol_exec_rt_system()
           // MOTION_CANCEL only occurs during a CYCLE, but a HOLD and SAFETY_DOOR may been initiated beforehand
           // to hold the CYCLE. Motion cancel is valid for a single planner block motion only, while jog cancel
           // will handle and clear multiple planner block motions.
-          if (!(sys.state & STATE_JOG)) { sys.suspend |= SUSPEND_MOTION_CANCEL; } // NOTE: State is STATE_CYCLE.
+          if (sys.state & STATE_HOLD) {
+            /* Stop while held: leave hold so the next serial line is read. */
+            sys.suspend = SUSPEND_DISABLE;
+            sys.step_control = STEP_CONTROL_NORMAL_OP;
+            sys.state = STATE_IDLE;
+            plan_reset();
+            st_reset();
+            gc_sync_position();
+            plan_sync_position();
+          } else if (!(sys.state & STATE_JOG)) {
+            sys.suspend |= SUSPEND_MOTION_CANCEL; // NOTE: State is STATE_CYCLE.
+          }
         }
 
         // Execute a feed hold with deceleration, if required. Then, suspend system.

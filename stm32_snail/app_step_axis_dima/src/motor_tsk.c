@@ -944,7 +944,7 @@ void put_mot_nStep(uint32_t nstep)
 }
 
 static uint8_t cur_step_out=0;
-uint8_t use_enc=0;///1;
+uint8_t use_enc=1;
 
 int32_t step_coord=0;
 
@@ -984,34 +984,32 @@ else
     mot_finish_stepping();
    }
   else{
-  if(use_enc){
    cur_step_out=1;
    set_step_mot(cur_step_out);
-    if((cur_mot_dir&0x1)==0){
-      if(curr_coord>=next_coord)
-        num_Step=0;
-      else
-        num_Step=1;
-    }
-    else{
-      if(curr_coord<=next_coord)
-        num_Step=0;
-      else
-        num_Step=1;
-    }
-  }
-  else {
-   cur_step_out=1;
-   set_step_mot(cur_step_out);
-  num_Step--;
   if((cur_mot_dir&0x1)==0)
     step_coord++;
   else
     step_coord--;
   mot_ramp_on_step();
+  if (use_enc && enc_seen) {
+    /* Step until the encoder reaches the target set by the GO command. */
+    if ((cur_mot_dir & 0x1) == 0) {
+      if (curr_coord >= next_coord) {
+        num_Step = 0;
+      }
+    } else if (curr_coord <= next_coord) {
+      num_Step = 0;
+    }
+    if (num_Step > 1U) {
+      num_Step--;
+    } else if (num_Step != 0U) {
+      num_Step = 1U;
+    }
+  } else {
+    num_Step--;
+  }
   if (num_Step == 0U) {
     mot_finish_stepping();
-  }
   }
   }
 }

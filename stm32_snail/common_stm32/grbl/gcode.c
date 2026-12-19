@@ -1163,8 +1163,25 @@ uint8_t gc_execute_line(char *line)
           limits_go_home((uint8_t)axis_words);
           protocol_execute_realtime();
           if (!sys.abort) {
+            uint8_t idx;
+
             sys.state = STATE_IDLE;
+            /* Home is the zero of each axis that just reached its switch. */
+            for (idx = 0; idx < N_AXIS; idx++) {
+              if (axis_words & bit(idx)) {
+                sys_position[idx] = 0;
+              }
+            }
             gc_sync_position();
+            for (idx = 0; idx < N_AXIS; idx++) {
+              if (axis_words & bit(idx)) {
+                gc_state.coord_offset[idx] = gc_state.position[idx] - gc_state.coord_system[idx];
+                if (idx == TOOL_LENGTH_OFFSET_AXIS) {
+                  gc_state.coord_offset[idx] -= gc_state.tool_length_offset;
+                }
+              }
+            }
+            system_flag_wco_change();
             plan_sync_position();
             st_go_idle();
           }

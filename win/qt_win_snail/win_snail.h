@@ -169,6 +169,7 @@ private:
     QAction* actionSet_colors;
     QAction* actionNew_prj;
     QAction* actionNew_file;
+    QAction* actionCandle;
     QAction* separatorAction;
 public:
     mot_param_t mot_param;
@@ -226,6 +227,7 @@ private slots:
     void slot_butt_rule();
     void slot_butt_grid();
     void slot_butt_pnt();
+    void slot_butt_candle();
     void openRecentFile();
     bool save();
     bool saveFile(const QString& fileName);
@@ -307,6 +309,7 @@ protected:
     void mousePressEvent(QMouseEvent* event);
     QThread* pMotorThread;
     Cmotor_wrk* p_motor_wrk;
+    class frmMain* m_candle;
 
 protected slots:
     void on_clr();

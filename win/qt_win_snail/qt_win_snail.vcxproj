@@ -37,7 +37,7 @@
   </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
     <QtInstall>qt-5.15.15-static</QtInstall>
-    <QtModules>core;xml;sql;network;gui;svg;script;widgets;qml;serialport</QtModules>
+    <QtModules>core;xml;sql;network;gui;svg;script;widgets;qml;serialport;opengl</QtModules>
     <QtBuildConfig>debug</QtBuildConfig>
     <QtPlugin>false</QtPlugin>
   </PropertyGroup>
@@ -66,13 +66,13 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>..\common;C:\opencv\include;$(ProjectDir)\hidapi;$(ProjectDir)\dial_debug;$(ProjectDir)\utils;$(ProjectDir)\items;$(ProjectDir)\widgets;$(ProjectDir)\camera;$(ProjectDir)\can;$(ProjectDir)\plotters;$(ProjectDir)\dial_lib;$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>OPENCV_VIDEOCAPTURE_DEBUG=1;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\common;C:\opencv\include;$(ProjectDir)\hidapi;$(ProjectDir)\dial_debug;$(ProjectDir)\utils;$(ProjectDir)\items;$(ProjectDir)\widgets;$(ProjectDir)\camera;$(ProjectDir)\can;$(ProjectDir)\plotters;$(ProjectDir)\dial_lib;$(ProjectDir);..\src_vc_2;..\src_vc_2\drawers;..\src_vc_2\parser;..\src_vc_2\tables;..\src_vc_2\utils;..\src_vc_2\widgets;..\src_vc_2\interface;..\src_vc_2\GrIP;..\src_vc_2\protocol;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>OPENCV_VIDEOCAPTURE_DEBUG=1;_CRT_SECURE_NO_WARNINGS;APP_VERSION=\"1.0.0\";sNan=65536;_USE_MATH_DEFINES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>C:\Qt\qt-5.15.15-static\lib;C:\opencv\x64\vc16\staticlib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>Setupapi.lib;aded.lib;IlmImfd.lib;ippicvmt.lib;ippiwd.lib;ittnotifyd.lib;libjpeg-turbod.lib;libopenjp2d.lib;libpngd.lib;libprotobufd.lib;libtiffd.lib;quircd.lib;zlibd.lib;opencv_world455d.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Setupapi.lib;opengl32.lib;glu32.lib;aded.lib;IlmImfd.lib;ippicvmt.lib;ippiwd.lib;ittnotifyd.lib;libjpeg-turbod.lib;libopenjp2d.lib;libpngd.lib;libprotobufd.lib;libtiffd.lib;quircd.lib;zlibd.lib;opencv_world455d.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
       <IgnoreSpecificDefaultLibraries>wmfengined.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
     </Link>
@@ -160,6 +160,51 @@
     <ClCompile Include="win_snail.cpp" />
     <ClCompile Include="main.cpp" />
     <ResourceCompile Include="qt_win_snail.rc" />
+    <ClCompile Include="..\src_vc_2\GrIP\CRC.c" />
+    <ClCompile Include="..\src_vc_2\GrIP\GrIP.cpp" />
+    <ClCompile Include="..\src_vc_2\interface\SerialInterface.cpp" />
+    <ClCompile Include="..\src_vc_2\parser\arcproperties.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\colorpicker.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\combobox.cpp" />
+    <ClCompile Include="..\src_vc_2\frmabout.cpp" />
+    <ClCompile Include="..\src_vc_2\frmmain.cpp" />
+    <ClCompile Include="..\src_vc_2\frmmain_event.cpp" />
+    <ClCompile Include="..\src_vc_2\frmmain_heightmap.cpp" />
+    <ClCompile Include="..\src_vc_2\frmmain_jogcontrol.cpp" />
+    <ClCompile Include="..\src_vc_2\frmmain_processresponse.cpp" />
+    <ClCompile Include="..\src_vc_2\frmmain_settings.cpp" />
+    <ClCompile Include="..\src_vc_2\frmmain_util.cpp" />
+    <ClCompile Include="..\src_vc_2\frmsettings.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\gcodedrawer.cpp" />
+    <ClCompile Include="..\src_vc_2\parser\gcodeparser.cpp" />
+    <ClCompile Include="..\src_vc_2\parser\gcodepreprocessorutils.cpp" />
+    <ClCompile Include="..\src_vc_2\tables\gcodetablemodel.cpp" />
+    <ClCompile Include="..\src_vc_2\parser\gcodeviewparse.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\glwidget.cpp" />
+    <ClCompile Include="..\src_vc_2\protocol\grbl1_1.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\groupbox.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\heightmapborderdrawer.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\heightmapgriddrawer.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\heightmapinterpolationdrawer.cpp" />
+    <ClCompile Include="..\src_vc_2\tables\heightmaptablemodel.cpp" />
+    <ClCompile Include="..\src_vc_2\parser\linesegment.cpp" />
+    <ClCompile Include="..\src_vc_2\nantmpprovider.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\origindrawer.cpp" />
+    <ClCompile Include="..\src_vc_2\parser\pointsegment.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\scrollarea.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\selectiondrawer.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\shaderdrawable.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\slider.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\sliderbox.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\styledtoolbutton.cpp" />
+    <ClCompile Include="..\src_vc_2\drawers\tooldrawer.cpp" />
+    <ClCompile Include="..\src_vc_2\widgets\widget.cpp" />
+    <QtRcc Include="..\src_vc_2\images.qrc" />
+    <QtRcc Include="..\src_vc_2\shaders.qrc" />
+    <QtUic Include="..\src_vc_2\frmabout.ui" />
+    <QtUic Include="..\src_vc_2\frmmain.ui" />
+    <QtUic Include="..\src_vc_2\frmsettings.ui" />
+    <QtUic Include="..\src_vc_2\widgets\sliderbox.ui" />
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="dial_debug\dial_debug.h" />
@@ -196,6 +241,23 @@
     <QtMoc Include="widgets\plotterwidget.h" />
     <QtMoc Include="widgets\param_ed.h" />
     <ClInclude Include="widgets\QPushButtonColored.h" />
+    <QtMoc Include="..\src_vc_2\widgets\colorpicker.h" />
+    <QtMoc Include="..\src_vc_2\widgets\combobox.h" />
+    <QtMoc Include="..\src_vc_2\frmabout.h" />
+    <QtMoc Include="..\src_vc_2\frmmain.h" />
+    <QtMoc Include="..\src_vc_2\frmsettings.h" />
+    <QtMoc Include="..\src_vc_2\drawers\gcodedrawer.h" />
+    <QtMoc Include="..\src_vc_2\parser\gcodeparser.h" />
+    <QtMoc Include="..\src_vc_2\parser\gcodepreprocessorutils.h" />
+    <QtMoc Include="..\src_vc_2\tables\gcodetablemodel.h" />
+    <QtMoc Include="..\src_vc_2\parser\gcodeviewparse.h" />
+    <QtMoc Include="..\src_vc_2\widgets\glwidget.h" />
+    <QtMoc Include="..\src_vc_2\widgets\groupbox.h" />
+    <QtMoc Include="..\src_vc_2\tables\heightmaptablemodel.h" />
+    <QtMoc Include="..\src_vc_2\widgets\scrollarea.h" />
+    <QtMoc Include="..\src_vc_2\widgets\slider.h" />
+    <QtMoc Include="..\src_vc_2\widgets\sliderbox.h" />
+    <QtMoc Include="..\src_vc_2\widgets\widget.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="icons\arrow-left-down.png" />

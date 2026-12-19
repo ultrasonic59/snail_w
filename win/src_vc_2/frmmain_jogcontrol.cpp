@@ -192,11 +192,11 @@ void frmMain::on_cmdStop_clicked()
     mCommandsWait.clear();
     mCommandsSent.clear();
 
-    /* Jog cancel, then feed hold. Homing only leaves on reset. */
+    /* Jog cancel. Feed hold is not sent: it leaves Grbl in Hold and
+       the master then stops reading the next command until resume. */
     if(m_Protocol == PROT_GRBL1_1)
     {
         SerialIf_Write(QByteArray(1, char(0x85)));
-        SerialIf_Write(QByteArray(1, '!'));
     }
     else if(m_Protocol == PROT_GRIP)
     {

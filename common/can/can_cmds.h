@@ -32,6 +32,12 @@
 #endif
 
 #define ID_MASTER_CMD    (0x1<<9)
+/* Ответ оси: бит мастера и номер платы. X=0x201, Y=0x202, Z=0x204, M=0x208. */
+#define ID_AXIS_REPLY    (ID_MASTER_CMD | AXIS_BRD)
+#define ID_REPLY_X       (ID_MASTER_CMD | AXIS_X)
+#define ID_REPLY_Y       (ID_MASTER_CMD | AXIS_Y)
+#define ID_REPLY_Z       (ID_MASTER_CMD | AXIS_Z)
+#define ID_REPLY_M       (ID_MASTER_CMD | DOZA_ID)
 
 #define DIR_X           (0x1<<0)
 #define DIR_Y           (0x1<<1)

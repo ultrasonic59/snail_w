@@ -99,7 +99,7 @@ send_msg.len=CAN_MAX_NUM_BYTES;
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_encoder_cmd,sizeof(encoder_cmd_t));
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
@@ -120,7 +120,7 @@ send_msg.len=CAN_MAX_NUM_BYTES;
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_encoder_cmd,sizeof(encoder_cmd_t));
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
@@ -143,10 +143,12 @@ send_msg.len=CAN_MAX_NUM_BYTES;
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_stat_cmd,sizeof(put_stat_cmd_t));
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 put_tst_pin(0U);
 ///CAN_wrMsg(&send_msg);
-tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+/* RX thread must keep draining the receive queue. A full TX queue
+   must not stall it for CAN_TIMEOUT_SEND ticks. */
+tx_app_queue_send(queu_to_send, &send_msg, TX_NO_WAIT);
 
   return 0;
 }
@@ -172,7 +174,7 @@ send_msg.len=sizeof(put_boot_stat_cmd_t);
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_stat_cmd,sizeof(put_boot_stat_cmd_t));
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
@@ -194,7 +196,7 @@ send_msg.len= 3+sizeof(uint16_t)*t_rd_eeprom_ans->num_dates;
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,3+sizeof(uint16_t)*t_rd_eeprom_ans->num_dates);
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
@@ -210,7 +212,7 @@ send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,3+sizeof(uint8_t)*t_ans->len_dat);
 ///memcpy(send_msg.data,t_can_cmd.data,3+sizeof(uint8_t)*send_msg.len);
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 return 0;
 }
@@ -226,7 +228,7 @@ send_msg.len= 3;
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,3);
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
@@ -247,8 +249,8 @@ send_msg.len= sizeof(put_ack_t);
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_ack,sizeof(put_ack_t));
-send_msg.id=ID_MASTER_CMD;
-tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
+send_msg.id=ID_AXIS_REPLY;
+tx_app_queue_send(queu_to_send, &send_msg, TX_NO_WAIT);
 
   return 0;
 }
@@ -267,7 +269,7 @@ send_msg.len= 7;
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,t_can_cmd.data,5+sizeof(uint16_t));
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_AXIS_REPLY;
 tx_app_queue_send(queu_to_send, &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;

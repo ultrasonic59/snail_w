@@ -54,6 +54,17 @@ static volatile uint8_t st_can_axis_state[N_AXIS];
 static volatile uint8_t st_can_go_ack_mask;
 static volatile uint8_t st_can_axis_present_mask;
 static uint32_t st_can_axis_last_seen_ms[N_AXIS];
+
+/* Motion state is the low nibble. Conc bits 0x10/0x20 stay until a status
+   reply replaces the whole byte. Clearing them makes pull-off look finished. */
+static void st_can_set_axis_motion_state(uint8_t idx, uint8_t motion)
+{
+  if (idx >= N_AXIS) {
+    return;
+  }
+  st_can_axis_state[idx] = (uint8_t)((st_can_axis_state[idx] & 0xF0U) |
+                                     (motion & ST_CAN_AXIS_STATE_MASK));
+}
 #endif
 
 typedef struct {
@@ -373,7 +384,7 @@ static void st_can_presence_tick(void)
     if ((st_can_axis_present_mask & axis_bit) != 0U) {
       if ((now - st_can_axis_last_seen_ms[idx]) >= (uint32_t)CAN_AXIS_PRESENCE_MS) {
         st_can_axis_present_mask &= (uint8_t)~axis_bit;
-        st_can_axis_state[idx] = ST_CAN_STATE_IDLE;
+        st_can_set_axis_motion_state(idx, ST_CAN_STATE_IDLE);
       }
     }
   }
@@ -451,7 +462,7 @@ static void st_can_rx_process_msg(const can_msg_t *msg)
       if (idx < N_AXIS) {
         st_can_mark_axis_present(idx);
         st_can_go_ack_mask |= st_can_axis_bit(idx);
-        st_can_axis_state[idx] = ST_CAN_STATE_MOVE;
+        st_can_set_axis_motion_state(idx, ST_CAN_STATE_MOVE);
       }
     }
   } else if (msg->data[0] == PUT_STAT_CMD && msg->len >= 4U) {
@@ -524,7 +535,7 @@ static void st_can_send_go_fire(uint8_t move_mask, uint8_t dirs, uint16_t step_p
 
   for (idx = 0; idx < N_AXIS; idx++) {
     if ((move_mask & st_can_axis_bit(idx)) && st_can_axis_should_send(idx)) {
-      st_can_axis_state[idx] = ST_CAN_STATE_MOVE;
+      st_can_set_axis_motion_state(idx, ST_CAN_STATE_MOVE);
       can_send_axis_go(idx, dirs, step_per, axis_steps[idx]);
     }
   }
@@ -794,7 +805,7 @@ static void st_can_defer_transmit(void)
       if ((go->move_mask & st_can_axis_bit(idx)) == 0U || go->steps[idx] == 0U) {
         continue;
       }
-      st_can_axis_state[idx] = ST_CAN_STATE_MOVE;
+      st_can_set_axis_motion_state(idx, ST_CAN_STATE_MOVE);
       axis_per = st_can_axis_step_per(go->step_per, go->steps[idx], major);
       can_send_axis_go(idx, go->dirs, axis_per, go->steps[idx]);
       axis_ms = st_can_segment_time_ms(axis_per, go->steps[idx]);
@@ -1208,8 +1219,11 @@ void st_can_stop_axes(void)
       continue;
     }
     can_master_tx((uint32_t)((1U << idx) << 5), &cmd, 1U);
-    st_can_axis_state[idx] = ST_CAN_STATE_IDLE;
+    st_can_set_axis_motion_state(idx, ST_CAN_STATE_IDLE);
   }
+  /* Axes are stopped. End the cycle, otherwise hold never completes and
+     the protocol loop stops reading serial commands. */
+  system_set_exec_state_flag(EXEC_CYCLE_STOP);
 #else
   (void)0;
 #endif
@@ -2139,7 +2153,7 @@ void st_reset()
   {
     uint8_t idx;
     for (idx = 0; idx < N_AXIS; idx++) {
-      st_can_axis_state[idx] = ST_CAN_STATE_IDLE;
+      st_can_set_axis_motion_state(idx, ST_CAN_STATE_IDLE);
       st_can_axis_last_seen_ms[idx] = 0U;
     }
     st_can_go_ack_mask = 0;

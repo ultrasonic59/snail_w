@@ -99,7 +99,7 @@ send_msg.len=CAN_MAX_NUM_BYTES;
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_stat_cmd,sizeof(put_stat_cmd_t));
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_MASTER_CMD | AXIS_BRD;
 tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;
@@ -126,7 +126,7 @@ send_msg.len= sizeof(put_ack_t);
 send_msg.format=STANDARD_FORMAT;
 send_msg.type=DATA_FRAME;
 memcpy(send_msg.data,&t_put_ack,sizeof(put_ack_t));
-send_msg.id=ID_MASTER_CMD;
+send_msg.id=ID_MASTER_CMD | AXIS_BRD;
 tx_app_queue_send(can_tx_queue(), &send_msg, (ULONG)CAN_TIMEOUT_SEND);
 
   return 0;

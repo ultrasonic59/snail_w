@@ -432,7 +432,7 @@ for(;;)
   }
   if (tx_app_queue_receive(queu_to_send, &snd_msg, 1U) == TX_SUCCESS) {
     if (snd_msg.len > 0U &&
-        snd_msg.id != ID_MASTER_CMD &&
+        (snd_msg.id & ID_MASTER_CMD) == 0U &&
         (snd_msg.data[0] == PUT_STAT_CMD || snd_msg.data[0] == PUT_ACK)) {
       printk("\r\nCANtx ax=%x id=%x cmd=%x b1=%x",
              (unsigned)AXIS_BRD,
@@ -440,7 +440,48 @@ for(;;)
              (unsigned)snd_msg.data[0],
              (unsigned)((snd_msg.len > 1U) ? snd_msg.data[1] : 0U));
     }
-    CAN_wrMsg (&snd_msg);
+    /* Reply id is unique per axis: X 0x201, Y 0x202, Z 0x204.
+       Wait until the frame leaves, and send it again if TXOK is clear. */
+    {
+      uint8_t attempt;
+      uint8_t sent = 0U;
+
+      for (attempt = 0U; attempt < 8U && !sent; attempt++) {
+        uint8_t wait = 0U;
+
+        while (!can_tx0_ready()) {
+          if (++wait >= 20U) {
+            can_tx0_abort();
+            tx_thread_sleep(1);
+            break;
+          }
+          tx_thread_sleep(1);
+        }
+        if (!can_tx0_ready()) {
+          continue;
+        }
+        can_tx0_clear();
+        CAN_wrMsg(&snd_msg);
+        {
+          uint16_t spin = 0U;
+          while (can_tx0_ready() && spin < 1000U) {
+            spin++;
+          }
+        }
+        wait = 0U;
+        while (!can_tx0_ready()) {
+          if (++wait >= 20U) {
+            can_tx0_abort();
+            tx_thread_sleep(1);
+            break;
+          }
+          tx_thread_sleep(1);
+        }
+        if (can_tx0_ready() && can_tx0_ok()) {
+          sent = 1U;
+        }
+      }
+    }
   }
   }
 }

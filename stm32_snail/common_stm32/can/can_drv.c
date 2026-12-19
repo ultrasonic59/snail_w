@@ -243,7 +243,32 @@ void _CAN_wrMsg_ (can_msg_t *msg)  {
 
   CAN_Transmit(CAN1, &tx_msg);
 }
+int can_tx0_ready(void)
+{
+  return ((CAN1->TSR & CAN_TSR_TME0) != 0U) ? 1 : 0;
+}
+
+int can_tx0_ok(void)
+{
+  return ((CAN1->TSR & CAN_TSR_TXOK0) != 0U) ? 1 : 0;
+}
+
+void can_tx0_abort(void)
+{
+  CAN1->TSR |= CAN_TSR_ABRQ0;
+}
+
+void can_tx0_clear(void)
+{
+  CAN1->TSR |= CAN_TSR_RQCP0;
+}
+
 void CAN_wrMsg (can_msg_t *msg)  {
+  /* Do not overwrite a mailbox that is still transmitting.
+     Caller retries when the mailbox is still busy. */
+  if ((CAN1->TSR & CAN_TSR_TME0) == 0U) {
+    return;
+  }
 
   CAN1->sTxMailBox[0].TIR  = 0;           /* Reset TIR register               */
                                           /* Setup identifier information     */
@@ -317,23 +342,21 @@ volatile uint32_t can_rx_q_fail = 0;
 void CAN1_RX0_IRQHandler (void)
 {
 UINT        status;
-  
-if (CAN1->RF0R & CAN_RF0R_FMP0)
-  {			/* message pending ?              */
-  CAN_rdMsg (&CAN_RxMsg);                 /* read the message               */
-  can_rx_isr_count++;
-   status = tx_queue_send(&can_rx_queue, &CAN_RxMsg, TX_NO_WAIT);
-   if (status == TX_QUEUE_FULL) {
-         can_rx_overflow_count++;
-         can_rx_q_fail++;
+
+  while (CAN1->RF0R & CAN_RF0R_FMP0) {
+    CAN_rdMsg (&CAN_RxMsg);
+    can_rx_isr_count++;
+    status = tx_queue_send(&can_rx_queue, &CAN_RxMsg, TX_NO_WAIT);
+    if (status == TX_QUEUE_FULL) {
+      can_rx_overflow_count++;
+      can_rx_q_fail++;
     } else if (status != TX_SUCCESS) {
-         can_rx_q_fail++;
+      can_rx_q_fail++;
     }
-
-///  CAN_rx_push_isr(&CAN_RxMsg);
-///  can_rx_signal_from_isr();
-
-  put_tst1_pin(1);
+    put_tst1_pin(1);
+  }
+  if (CAN1->RF0R & CAN_RF0R_FOVR0) {
+    CAN1->RF0R |= CAN_RF0R_FOVR0;
   }
 }
 void CAN1_RX1_IRQHandler (void)
@@ -448,7 +471,8 @@ else
 int _can_init(uint32_t sjw, uint32_t ts1, uint32_t ts2,
 	     uint32_t brp)
 {
-return can_init(DISABLE,DISABLE,DISABLE, DISABLE,
+/* ABOM: recover if the controller still reaches bus-off. */
+return can_init(DISABLE,ENABLE,DISABLE, DISABLE,
 	     DISABLE, DISABLE, sjw, ts1, ts2,
 	     brp, _FALSE, _FALSE);
 

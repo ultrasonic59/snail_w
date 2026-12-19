@@ -74,18 +74,18 @@ int hdlc_on_bytein( uint8_t in_bt )
 {
 if( in_bt == PPP_FRAME )                        // Пришел флаг
     {
-    if(g_hdlc.frame_in_pos > 2 )               // Если между двумя флагами были данные:
+    if(g_hdlc.frame_in_pos >= (sizeof(encoder_data_t) + 2) &&
+       checkfcs16(g_hdlc.in_buff, (uint16_t)(g_hdlc.frame_in_pos - 2)))
         {
-///        memcpy(g_hdlc.obr_buff,g_hdlc.in_buff,g_hdlc.frame_in_pos);
-////        memcpy(&resiv_enc,g_hdlc.in_buff,sizeof(encoder_data_t));
-        
         change_coord();
-        
+
         g_hdlc.len_obr_dat=g_hdlc.frame_in_pos;
         g_hdlc.frame_in_pos = 0;
         g_hdlc.in_esc_byte  = 0;
         return 1;
         }
+    g_hdlc.frame_in_pos = 0;
+    g_hdlc.in_esc_byte = 0;
     }
 else
     {

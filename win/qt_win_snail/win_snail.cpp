@@ -13,6 +13,7 @@
 #include "cust_line.h"
 #include "cust_circle.h"
 #include "component.h"
+#include "frmmain.h"
 
 QElapsedTimer el_timer;
 int	el_time=0;
@@ -27,7 +28,7 @@ win_snail::win_snail(QWidget *parent)
      , on_esc_key(false)
     , data_ready(false)
     , cnt_req(0)
-    
+    , m_candle(nullptr)
 
   {
     ui->setupUi(this);
@@ -165,6 +166,7 @@ connect(ui->Butt_load, SIGNAL(clicked()), this, SLOT(slot_butt_load()));
  connect(ui->pushButtonPnt, SIGNAL(clicked()), this, SLOT(slot_butt_pnt()));
 
  connect(ui->pushButtonGrid, SIGNAL(clicked()), this, SLOT(slot_butt_grid()));
+ connect(ui->pushButtonCandle, SIGNAL(clicked()), this, SLOT(slot_butt_candle()));
  ///==========================================================================
  connect(this, SIGNAL(s_can_connect(bool)), p_cmd_sender, SLOT(sl_connect(bool)));
  connect(p_cmd_sender, SIGNAL(s_connected(bool)), this, SLOT(sl_can_connected(bool)));
@@ -380,6 +382,11 @@ void win_snail::sl_SendCmd(can_message_t pmsg)
 
 win_snail::~win_snail()
 {
+ if (m_candle) {
+  m_candle->close();
+  delete m_candle;
+  m_candle = nullptr;
+ }
  saveSettings();
  pSenderThread->quit();
  pSenderThread->wait(200);
@@ -697,6 +704,16 @@ void win_snail::createThreads()
     */
 }
 #endif
+void win_snail::slot_butt_candle()
+{
+ if (!m_candle) {
+  m_candle = new frmMain();
+  m_candle->setAttribute(Qt::WA_QuitOnClose, false);
+ }
+ m_candle->show();
+ m_candle->raise();
+ m_candle->activateWindow();
+}
 void win_snail::slot_butt_cross()
 {
 /// qDebug() << "on_butt_cross";
@@ -1286,6 +1303,11 @@ void win_snail::createMenus() {
     QMenu* menuCamera = menubar->addMenu(tr("&Camera"));
     actionSelect = new QAction("Select", this);
     menuCamera->addAction(actionSelect);
+
+    QMenu* menuMode = menubar->addMenu(tr("&Mode"));
+    actionCandle = new QAction("Candle", this);
+    menuMode->addAction(actionCandle);
+    connect(actionCandle, SIGNAL(triggered()), this, SLOT(slot_butt_candle()));
 
     QMenu* menuHelp = menubar->addMenu(tr("&Help"));
 

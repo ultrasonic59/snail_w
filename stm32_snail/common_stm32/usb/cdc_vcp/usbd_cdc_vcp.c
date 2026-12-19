@@ -322,7 +322,8 @@ void   OnUsbDataRx(uint8_t *rd_dat,uint32_t sz){
               system_set_exec_state_flag(EXEC_SAFETY_DOOR);
               break; // Set as true
             case CMD_JOG_CANCEL:
-              if (sys.state & STATE_JOG) { // Block all other states from invoking motion cancel.
+              /* Stop must reach jog, a running cycle, homing, and hold. */
+              if (sys.state & (STATE_JOG | STATE_CYCLE | STATE_HOMING | STATE_HOLD)) {
                 system_set_exec_state_flag(EXEC_MOTION_CANCEL);
               }
               break;

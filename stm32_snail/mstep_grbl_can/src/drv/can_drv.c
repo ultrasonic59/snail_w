@@ -8,6 +8,11 @@
 
 #define MAX_CAN_DATA_LEN 8
 #define ID_MASTER_CMD    (0x1U << 9)
+#define ID_REPLY_X       (ID_MASTER_CMD | 0x1U)
+#define ID_REPLY_Y       (ID_MASTER_CMD | 0x2U)
+#define ID_REPLY_Z       (ID_MASTER_CMD | 0x4U)
+#define ID_REPLY_M       (ID_MASTER_CMD | 0x8U)
+#define ID_STD_MASK      0x7FFU
 
 uint8_t  CAN_TxRdy = 0;
 uint8_t  CAN_RxRdy = 0;
@@ -102,10 +107,15 @@ static void can_filter_config(uint8_t num, uint32_t id, uint32_t mask)
 
 static void canfilter_master_init(void)
 {
-  uint32_t id = ID_MASTER_CMD << 21;
-  uint32_t mask = ID_MASTER_CMD << 21;
+  uint32_t mask = ID_STD_MASK << 21;
 
-  can_filter_config(0, id, mask);
+  /* Банк 0 оставлен: кадр с битом мастера, в том числе старый ответ 0x200. */
+  can_filter_config(0, ID_MASTER_CMD << 21, ID_MASTER_CMD << 21);
+  /* Ответы осей приходят с разными id и больше не сталкиваются в одном кадре. */
+  can_filter_config(1, ID_REPLY_X << 21, mask);
+  can_filter_config(2, ID_REPLY_Y << 21, mask);
+  can_filter_config(3, ID_REPLY_Z << 21, mask);
+  can_filter_config(4, ID_REPLY_M << 21, mask);
 }
 
 static int can_init(FunctionalState ttcm, FunctionalState abom, FunctionalState awum,
@@ -231,6 +241,9 @@ void CAN1_RX0_IRQHandler(void)
     can_master_rx_push_isr(&CAN_RxMsg);
     CAN_RxRdy = 1;
     can_master_rx_signal_from_isr();
+  }
+  if (CAN1->RF0R & CAN_RF0R_FOVR0) {
+    CAN1->RF0R |= CAN_RF0R_FOVR0;
   }
 }
 
