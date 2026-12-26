@@ -38,101 +38,105 @@ DEFINES += APP_VERSION=\\\"$$VERSION\\\"
 #TRANSLATIONS += translations/candle_en.ts translations/candle_ru.ts translations/candle_es.ts translations/candle_fr.ts translations/candle_pt.ts
 
 
-INCLUDEPATH +=  drawers \
-                parser \
-                tables \
-                utils \
-                widgets
+INCLUDEPATH +=  ../qt_win_snail/candle \
+                ../qt_win_snail/candle/drawers \
+                ../qt_win_snail/candle/parser \
+                ../qt_win_snail/candle/tables \
+                ../qt_win_snail/candle/utils \
+                ../qt_win_snail/candle/widgets \
+                ../qt_win_snail/candle/interface \
+                ../qt_win_snail/candle/GrIP \
+                ../qt_win_snail/candle/protocol
 
-SOURCES += main.cpp\
-        frmmain.cpp \
-    frmsettings.cpp \
-    frmabout.cpp \
-    drawers/gcodedrawer.cpp \
-    drawers/heightmapborderdrawer.cpp \
-    drawers/heightmapgriddrawer.cpp \
-    drawers/heightmapinterpolationdrawer.cpp \
-    drawers/origindrawer.cpp \
-    drawers/shaderdrawable.cpp \
-    drawers/tooldrawer.cpp \
-    parser/arcproperties.cpp \
-    parser/gcodeparser.cpp \
-    parser/gcodepreprocessorutils.cpp \
-    parser/gcodeviewparse.cpp \
-    parser/linesegment.cpp \
-    parser/pointsegment.cpp \
-    tables/gcodetablemodel.cpp \
-    tables/heightmaptablemodel.cpp \
-    widgets/colorpicker.cpp \
-    widgets/combobox.cpp \
-    widgets/groupbox.cpp \
-    widgets/scrollarea.cpp \
-    widgets/styledtoolbutton.cpp \
-    widgets/widget.cpp \
-    widgets/glwidget.cpp \
-    widgets/slider.cpp \
-    widgets/sliderbox.cpp \
-    drawers/selectiondrawer.cpp \
-    widgets/comboboxkey.cpp \
-    protocol/grbl1_1.cpp \
-    interface/SerialInterface.cpp \
-    GrIP/CRC.c \
-    frmmain_heightmap.cpp \
-    frmmain_jogcontrol.cpp \
-    frmmain_processresponse.cpp \
-    frmmain_settings.cpp \
-    frmmain_util.cpp \
-    frmmain_event.cpp \
-    GrIP/GrIP.cpp \
-    nantmpprovider.cpp
+SOURCES += ../qt_win_snail/candle/main.cpp\
+        ../qt_win_snail/candle/candlemain.cpp \
+    ../qt_win_snail/candle/frmsettings.cpp \
+    ../qt_win_snail/candle/frmabout.cpp \
+    ../qt_win_snail/candle/drawers/gcodedrawer.cpp \
+    ../qt_win_snail/candle/drawers/heightmapborderdrawer.cpp \
+    ../qt_win_snail/candle/drawers/heightmapgriddrawer.cpp \
+    ../qt_win_snail/candle/drawers/heightmapinterpolationdrawer.cpp \
+    ../qt_win_snail/candle/drawers/origindrawer.cpp \
+    ../qt_win_snail/candle/drawers/shaderdrawable.cpp \
+    ../qt_win_snail/candle/drawers/tooldrawer.cpp \
+    ../qt_win_snail/candle/parser/arcproperties.cpp \
+    ../qt_win_snail/candle/parser/gcodeparser.cpp \
+    ../qt_win_snail/candle/parser/gcodepreprocessorutils.cpp \
+    ../qt_win_snail/candle/parser/gcodeviewparse.cpp \
+    ../qt_win_snail/candle/parser/linesegment.cpp \
+    ../qt_win_snail/candle/parser/pointsegment.cpp \
+    ../qt_win_snail/candle/tables/gcodetablemodel.cpp \
+    ../qt_win_snail/candle/tables/heightmaptablemodel.cpp \
+    ../qt_win_snail/candle/widgets/colorpicker.cpp \
+    ../qt_win_snail/candle/widgets/combobox.cpp \
+    ../qt_win_snail/candle/widgets/groupbox.cpp \
+    ../qt_win_snail/candle/widgets/scrollarea.cpp \
+    ../qt_win_snail/candle/widgets/styledtoolbutton.cpp \
+    ../qt_win_snail/candle/widgets/widget.cpp \
+    ../qt_win_snail/candle/widgets/glwidget.cpp \
+    ../qt_win_snail/candle/widgets/slider.cpp \
+    ../qt_win_snail/candle/widgets/sliderbox.cpp \
+    ../qt_win_snail/candle/drawers/selectiondrawer.cpp \
+    ../qt_win_snail/candle/widgets/comboboxkey.cpp \
+    ../qt_win_snail/candle/protocol/grbl1_1.cpp \
+    ../qt_win_snail/candle/interface/SerialInterface.cpp \
+    ../qt_win_snail/candle/GrIP/CRC.c \
+    ../qt_win_snail/candle/candlemain_heightmap.cpp \
+    ../qt_win_snail/candle/candlemain_jogcontrol.cpp \
+    ../qt_win_snail/candle/candlemain_processresponse.cpp \
+    ../qt_win_snail/candle/candlemain_settings.cpp \
+    ../qt_win_snail/candle/candlemain_util.cpp \
+    ../qt_win_snail/candle/candlemain_event.cpp \
+    ../qt_win_snail/candle/GrIP/GrIP.cpp \
+    ../qt_win_snail/candle/nantmpprovider.cpp
 
-HEADERS  += frmmain.h \
-    frmsettings.h \
-    frmabout.h \
-    drawers/gcodedrawer.h \
-    drawers/heightmapborderdrawer.h \
-    drawers/heightmapgriddrawer.h \
-    drawers/heightmapinterpolationdrawer.h \
-    drawers/origindrawer.h \
-    drawers/shaderdrawable.h \
-    drawers/tooldrawer.h \
-    parser/arcproperties.h \
-    parser/gcodeparser.h \
-    parser/gcodepreprocessorutils.h \
-    parser/gcodeviewparse.h \
-    parser/linesegment.h \
-    parser/pointsegment.h \
-    tables/gcodetablemodel.h \
-    tables/heightmaptablemodel.h \
-    utils/interpolation.h \
-    utils/util.h \
-    widgets/colorpicker.h \
-    widgets/combobox.h \
-    widgets/groupbox.h \
-    widgets/scrollarea.h \
-    widgets/styledtoolbutton.h \
-    widgets/widget.h \
-    widgets/glwidget.h \
-    widgets/slider.h \
-    widgets/sliderbox.h \
-    drawers/selectiondrawer.h \
-    widgets/comboboxkey.h \
-    protocol/grbl1_1.h \
-    interface/SerialInterface.h \
-    GrIP/CRC.h \
-    GrIP/GrIP.h \
-    utils/safequeue.h \
-    nantmpprovider.h
+HEADERS  += ../qt_win_snail/candle/candlemain.h \
+    ../qt_win_snail/candle/frmsettings.h \
+    ../qt_win_snail/candle/frmabout.h \
+    ../qt_win_snail/candle/drawers/gcodedrawer.h \
+    ../qt_win_snail/candle/drawers/heightmapborderdrawer.h \
+    ../qt_win_snail/candle/drawers/heightmapgriddrawer.h \
+    ../qt_win_snail/candle/drawers/heightmapinterpolationdrawer.h \
+    ../qt_win_snail/candle/drawers/origindrawer.h \
+    ../qt_win_snail/candle/drawers/shaderdrawable.h \
+    ../qt_win_snail/candle/drawers/tooldrawer.h \
+    ../qt_win_snail/candle/parser/arcproperties.h \
+    ../qt_win_snail/candle/parser/gcodeparser.h \
+    ../qt_win_snail/candle/parser/gcodepreprocessorutils.h \
+    ../qt_win_snail/candle/parser/gcodeviewparse.h \
+    ../qt_win_snail/candle/parser/linesegment.h \
+    ../qt_win_snail/candle/parser/pointsegment.h \
+    ../qt_win_snail/candle/tables/gcodetablemodel.h \
+    ../qt_win_snail/candle/tables/heightmaptablemodel.h \
+    ../qt_win_snail/candle/utils/interpolation.h \
+    ../qt_win_snail/candle/utils/util.h \
+    ../qt_win_snail/candle/widgets/colorpicker.h \
+    ../qt_win_snail/candle/widgets/combobox.h \
+    ../qt_win_snail/candle/widgets/groupbox.h \
+    ../qt_win_snail/candle/widgets/scrollarea.h \
+    ../qt_win_snail/candle/widgets/styledtoolbutton.h \
+    ../qt_win_snail/candle/widgets/widget.h \
+    ../qt_win_snail/candle/widgets/glwidget.h \
+    ../qt_win_snail/candle/widgets/slider.h \
+    ../qt_win_snail/candle/widgets/sliderbox.h \
+    ../qt_win_snail/candle/drawers/selectiondrawer.h \
+    ../qt_win_snail/candle/widgets/comboboxkey.h \
+    ../qt_win_snail/candle/protocol/grbl1_1.h \
+    ../qt_win_snail/candle/interface/SerialInterface.h \
+    ../qt_win_snail/candle/GrIP/CRC.h \
+    ../qt_win_snail/candle/GrIP/GrIP.h \
+    ../qt_win_snail/candle/utils/safequeue.h \
+    ../qt_win_snail/candle/nantmpprovider.h
 
-FORMS    += frmmain.ui \
-    frmsettings.ui \
-    frmabout.ui \
-    widgets/sliderbox.ui
+FORMS    += ../qt_win_snail/candle/candlemain.ui \
+    ../qt_win_snail/candle/frmsettings.ui \
+    ../qt_win_snail/candle/frmabout.ui \
+    ../qt_win_snail/candle/widgets/sliderbox.ui
 
 DEFINES += _USE_MATH_DEFINES
 
 RESOURCES += \
-    shaders.qrc \
-    images.qrc
+    ../qt_win_snail/candle/shaders.qrc \
+    ../qt_win_snail/candle/images.qrc
 
 CONFIG += c++14

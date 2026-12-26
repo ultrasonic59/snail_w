@@ -18,11 +18,11 @@
 */
 #include <QFileDialog>
 
-#include "frmmain.h"
-#include "ui_frmmain.h"
+#include "candlemain.h"
+#include "ui_candlemain.h"
 #include <QCompleter>
 
-void frmMain::loadSettings()
+void CandleMain::loadSettings()
 {
     QSettings set(m_settingsFileName, QSettings::IniFormat);
     set.setIniCodec("UTF-8");
@@ -113,7 +113,8 @@ void frmMain::loadSettings()
     else
         ui->splitter->restoreState(splitterState);
 
-    ui->chkAutoScroll->setVisible(ui->splitter->sizes()[1]);
+    const QList<int> splitterSizes = ui->splitter->sizes();
+    ui->chkAutoScroll->setVisible(splitterSizes.size() > 1 && splitterSizes[1]);
     resizeCheckBoxes();
 
     ui->cboCommand->setMinimumHeight(ui->cboCommand->height());
@@ -181,7 +182,7 @@ void frmMain::loadSettings()
     m_settingsLoading = false;
 }
 
-void frmMain::saveSettings()
+void CandleMain::saveSettings()
 {
     QSettings set(m_settingsFileName, QSettings::IniFormat);
     set.setIniCodec("UTF-8");
@@ -299,7 +300,7 @@ void frmMain::saveSettings()
     set.setValue("recentCommands", list);
 }
 
-bool frmMain::saveChanges(bool heightMapMode)
+bool CandleMain::saveChanges(bool heightMapMode)
 {
     // Check if gcode file was changed
     if ((!heightMapMode && m_fileChanged))
@@ -341,7 +342,7 @@ bool frmMain::saveChanges(bool heightMapMode)
     return true;
 }
 
-void frmMain::applySettings()
+void CandleMain::applySettings()
 {
     m_originDrawer->setLineWidth(m_settings->lineWidth());
     m_toolDrawer.setToolDiameter(m_settings->toolDiameter());
@@ -352,7 +353,7 @@ void frmMain::applySettings()
     m_heightMapGridDrawer.setLineWidth(0.1);
     m_heightMapInterpolationDrawer.setLineWidth(m_settings->lineWidth());
     ui->glwVisualizer->setLineWidth(m_settings->lineWidth());
-    m_timerStateQuery.setInterval(m_settings->queryStateTime());
+    setStateQueryInterval(m_settings->queryStateTime());
 
     m_toolDrawer.setToolAngle(m_settings->toolType() == 0 ? 180 : m_settings->toolAngle());
     m_toolDrawer.setColor(m_settings->colors("Tool"));

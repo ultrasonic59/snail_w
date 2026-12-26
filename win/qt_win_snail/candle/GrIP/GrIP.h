@@ -32,6 +32,8 @@
 
 
 #ifdef __cplusplus
+class CcmdSender;
+void GrIP_SetCmdSender(CcmdSender* sender);
 extern "C" {
 #endif
 

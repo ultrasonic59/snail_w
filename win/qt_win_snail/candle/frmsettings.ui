@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <ui version="4.0">
  <class>frmSettings</class>
  <widget class="QDialog" name="frmSettings">
@@ -485,7 +485,7 @@ QGroupBox {
                    </sizepolicy>
                   </property>
                   <property name="text">
-                   <string>&quot;Restore origin&quot; moves tool in:</string>
+                   <string>"Restore origin" moves tool in:</string>
                   </property>
                  </widget>
                 </item>
@@ -532,158 +532,8 @@ QGroupBox {
            </layout>
           </widget>
          </item>
-         <item>
-          <widget class="GroupBox" name="groupBox_5">
-           <property name="title">
-            <string>User commands</string>
-           </property>
-           <layout class="QVBoxLayout" name="verticalLayout_12">
-            <item>
-             <widget class="QLabel" name="label_34">
-              <property name="styleSheet">
-               <string notr="true">padding-top: 3;</string>
-              </property>
-              <property name="text">
-               <string>Button 1:</string>
-              </property>
-              <property name="indent">
-               <number>0</number>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLineEdit" name="txtUserCommand0">
-              <property name="alignment">
-               <set>Qt::AlignCenter</set>
-              </property>
-              <property name="placeholderText">
-               <string>Command 1; command 2; ...</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLabel" name="label_36">
-              <property name="styleSheet">
-               <string notr="true">padding-top: 3;</string>
-              </property>
-              <property name="text">
-               <string>Button 2:</string>
-              </property>
-              <property name="indent">
-               <number>0</number>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLineEdit" name="txtUserCommand1">
-              <property name="alignment">
-               <set>Qt::AlignCenter</set>
-              </property>
-              <property name="placeholderText">
-               <string>Command 1; command 2; ...</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLabel" name="label_37">
-              <property name="styleSheet">
-               <string notr="true">padding-top: 3;</string>
-              </property>
-              <property name="text">
-               <string>Button 3:</string>
-              </property>
-              <property name="indent">
-               <number>0</number>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLineEdit" name="txtUserCommand2">
-              <property name="alignment">
-               <set>Qt::AlignCenter</set>
-              </property>
-              <property name="placeholderText">
-               <string>Command 1; command 2; ...</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLabel" name="label_39">
-              <property name="styleSheet">
-               <string notr="true">padding-top: 3;</string>
-              </property>
-              <property name="text">
-               <string>Button 4:</string>
-              </property>
-              <property name="indent">
-               <number>0</number>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLineEdit" name="txtUserCommand3">
-              <property name="alignment">
-               <set>Qt::AlignCenter</set>
-              </property>
-              <property name="placeholderText">
-               <string>Command 1; command 2; ...</string>
-              </property>
-             </widget>
-            </item>
-           </layout>
-          </widget>
-         </item>
-         <item>
-          <widget class="GroupBox" name="groupBox_4">
-           <property name="title">
-            <string>Heightmap</string>
-           </property>
-           <layout class="QVBoxLayout" name="verticalLayout_11">
-            <item>
-             <layout class="QGridLayout" name="gridLayout_9" columnstretch="0,1,1">
-              <item row="3" column="0">
-               <widget class="QLabel" name="label_38">
-                <property name="text">
-                 <string>Heightmap probing feed:</string>
-                </property>
-               </widget>
-              </item>
-              <item row="3" column="1">
-               <spacer name="horizontalSpacer_8">
-                <property name="orientation">
-                 <enum>Qt::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-              <item row="3" column="2">
-               <widget class="QSpinBox" name="txtHeightMapProbingFeed">
-                <property name="font">
-                 <font>
-                  <pointsize>9</pointsize>
-                 </font>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignCenter</set>
-                </property>
-                <property name="buttonSymbols">
-                 <enum>QAbstractSpinBox::NoButtons</enum>
-                </property>
-                <property name="maximum">
-                 <number>99999</number>
-                </property>
-               </widget>
-              </item>
-             </layout>
-            </item>
-           </layout>
-          </widget>
-         </item>
+         
+         
          <item>
           <widget class="GroupBox" name="grpParser">
            <property name="title">
@@ -1192,35 +1042,23 @@ QGroupBox {
             <string>Panels</string>
            </property>
            <layout class="QGridLayout" name="gridLayout_3">
-            <item row="0" column="0">
-             <widget class="QCheckBox" name="chkPanelUserCommands">
-              <property name="text">
-               <string>User commands</string>
-              </property>
-             </widget>
-            </item>
-            <item row="0" column="1">
-             <widget class="QCheckBox" name="chkPanelHeightmap">
-              <property name="text">
-               <string>Heightmap</string>
-              </property>
-             </widget>
-            </item>
-            <item row="3" column="0">
+            
+            
+            <item row="1" column="0">
              <widget class="QCheckBox" name="chkPanelJog">
               <property name="text">
                <string>Jog</string>
               </property>
              </widget>
             </item>
-            <item row="1" column="0">
+            <item row="0" column="0">
              <widget class="QCheckBox" name="chkPanelSpindle">
               <property name="text">
                <string>Spindle</string>
               </property>
              </widget>
             </item>
-            <item row="1" column="1">
+            <item row="0" column="1">
              <widget class="QCheckBox" name="chkPanelOverriding">
               <property name="text">
                <string>Overriding</string>
@@ -1256,7 +1094,7 @@ QGroupBox {
                </widget>
               </item>
               <item row="7" column="3">
-               <widget class="ColorPicker" name="clpToolpathZMovement" native="true"/>
+               <widget class="ColorPicker" name="clpToolpathZMovement" native="true" />
               </item>
               <item row="2" column="0">
                <widget class="QLabel" name="label_24">
@@ -1266,10 +1104,10 @@ QGroupBox {
                </widget>
               </item>
               <item row="7" column="1">
-               <widget class="ColorPicker" name="clpToolpathHighlight" native="true"/>
+               <widget class="ColorPicker" name="clpToolpathHighlight" native="true" />
               </item>
               <item row="8" column="1">
-               <widget class="ColorPicker" name="clpToolpathStart" native="true"/>
+               <widget class="ColorPicker" name="clpToolpathStart" native="true" />
               </item>
               <item row="7" column="0">
                <widget class="QLabel" name="label_25">
@@ -1286,7 +1124,7 @@ QGroupBox {
                </widget>
               </item>
               <item row="8" column="3">
-               <widget class="ColorPicker" name="clpToolpathEnd" native="true"/>
+               <widget class="ColorPicker" name="clpToolpathEnd" native="true" />
               </item>
               <item row="8" column="2">
                <widget class="QLabel" name="label_27">
@@ -1296,10 +1134,10 @@ QGroupBox {
                </widget>
               </item>
               <item row="2" column="1">
-               <widget class="ColorPicker" name="clpVisualizerBackground" native="true"/>
+               <widget class="ColorPicker" name="clpVisualizerBackground" native="true" />
               </item>
               <item row="2" column="3">
-               <widget class="ColorPicker" name="clpVisualizerText" native="true"/>
+               <widget class="ColorPicker" name="clpVisualizerText" native="true" />
               </item>
               <item row="1" column="0">
                <widget class="QLabel" name="label_22">
@@ -1323,7 +1161,7 @@ QGroupBox {
                </widget>
               </item>
               <item row="3" column="1">
-               <widget class="ColorPicker" name="clpTool" native="true"/>
+               <widget class="ColorPicker" name="clpTool" native="true" />
               </item>
               <item row="4" column="0">
                <spacer name="verticalSpacer">
@@ -1349,10 +1187,10 @@ QGroupBox {
                </widget>
               </item>
               <item row="6" column="3">
-               <widget class="ColorPicker" name="clpToolpathDrawn" native="true"/>
+               <widget class="ColorPicker" name="clpToolpathDrawn" native="true" />
               </item>
               <item row="6" column="1">
-               <widget class="ColorPicker" name="clpToolpathNormal" native="true"/>
+               <widget class="ColorPicker" name="clpToolpathNormal" native="true" />
               </item>
               <item row="6" column="0">
                <widget class="QLabel" name="label_23">
@@ -1568,7 +1406,7 @@ QGroupBox {
   <tabstop>cmdOK</tabstop>
   <tabstop>cmdCancel</tabstop>
  </tabstops>
- <resources/>
+ <resources />
  <connections>
   <connection>
    <sender>chkAntialiasing</sender>

@@ -35,19 +35,24 @@
 #include <QtSerialPort/QSerialPortInfo>
 #include <QThread>
 
-#include "frmmain.h"
-#include "ui_frmmain.h"
+#include "candlemain.h"
+#include "ui_candlemain.h"
 
+#ifdef QT_WIN_SNAIL
+#include "candle_port_if.h"
+#else
 #include "interface/SerialInterface.h"
+#endif
 #include "GrIP/GrIP.h"
 
 
 static const int ReceiveTimerInterval_ms = 10;
 
 
-frmMain::frmMain(QWidget *parent) :
+CandleMain::CandleMain(QWidget *parent) :
     QMainWindow(parent),
-    ui(new Ui::frmMain),
+    ui(new Ui::CandleMain),
+    p_cmd_sender(nullptr),
 
     m_fileChanged(false),
     m_heightMapChanged(false),
@@ -69,8 +74,10 @@ frmMain::frmMain(QWidget *parent) :
 
     m_reseting(false),
     m_resetCompleted(true),
+    m_logConnect(false),
     m_aborting(false),
     m_statusReceived(false),
+    m_limitStatusValid(false),
 
     m_processingFile(false),
     m_transferCompleted(false),
@@ -344,7 +351,9 @@ frmMain::frmMain(QWidget *parent) :
 
     // Connect timers
     connect(&m_timerSpindleUpdate, SIGNAL(timeout()), this, SLOT(onTimerUpdateSpindleParser()));
+#ifndef QT_WIN_SNAIL
     connect(&m_timerStateQuery, SIGNAL(timeout()), this, SLOT(onTimerStatusQuery()));
+#endif
     connect(&m_timerRead, SIGNAL(timeout()), this, SLOT(onProcessData()));
 
     connect(&m_timerSend, SIGNAL(timeout()), this, SLOT(onSendSerial()));
@@ -355,30 +364,18 @@ frmMain::frmMain(QWidget *parent) :
         loadFile(qApp->arguments().last());
     }
 
-    // Palette, not a stylesheet: a stylesheet on QLCDNumber clears the segments.
-    QPalette lcdPal;
-    lcdPal.setColor(QPalette::Window, QColor(255, 255, 255));
-    lcdPal.setColor(QPalette::WindowText, QColor(0, 0, 0));
-    foreach (QLCDNumber *lcd, QList<QLCDNumber*>() << ui->txtWPosX << ui->txtWPosY << ui->txtWPosZ) {
-        lcd->setStyleSheet(QString());
-        lcd->setAutoFillBackground(true);
-        lcd->setPalette(lcdPal);
-        lcd->setDigitCount(9);
-        lcd->display(0.0);
-    }
+    ui->txtWPosX->setText("0");
+    ui->txtWPosY->setText("0");
+    ui->txtWPosZ->setText("0");
 
     {
         static const char *limNames[6] = { "X0", "X1", "Y0", "Y1", "Z0", "Z1" };
         QWidget *limRow = new QWidget(ui->grpState);
+        limRow->setObjectName("candleLimits");
         QHBoxLayout *limLay = new QHBoxLayout(limRow);
-        QLabel *limCap = new QLabel(tr("Limits:"), limRow);
-        QFont limFont = limCap->font();
 
         limLay->setContentsMargins(0, 0, 0, 0);
         limLay->setSpacing(4);
-        limFont.setBold(true);
-        limCap->setFont(limFont);
-        limLay->addWidget(limCap);
         for (int i = 0; i < 6; i++) {
             QLabel *lbl = new QLabel(QString("%1 -").arg(limNames[i]), limRow);
 
@@ -392,6 +389,7 @@ frmMain::frmMain(QWidget *parent) :
             m_limSw[i] = lbl;
             limLay->addWidget(lbl);
         }
+        setLimitSwitchesUnknown();
         limLay->addStretch();
         ui->verticalLayout_6->insertWidget(2, limRow);
     }
@@ -405,11 +403,13 @@ frmMain::frmMain(QWidget *parent) :
 
     // Start timers
     m_timerSpindleUpdate.start(400);
-    m_timerStateQuery.start(200);
+    m_stateQueryActive = false;
+    m_stateQueryIntervalMs = 200;
+    startStateQuery();
     m_timerSend.start(30);
 }
 
-void frmMain::UpdateComPorts()
+void CandleMain::UpdateComPorts()
 {
     // Clear combobox
     ui->comboInterface->clear();
@@ -444,7 +444,7 @@ void frmMain::UpdateComPorts()
     }
 }
 
-frmMain::~frmMain()
+CandleMain::~CandleMain()
 {    
     saveSettings();
 
@@ -473,23 +473,23 @@ frmMain::~frmMain()
     delete ui;
 }
 
-bool frmMain::isGCodeFile(QString fileName)
+bool CandleMain::isGCodeFile(QString fileName)
 {
     return fileName.endsWith(".txt", Qt::CaseInsensitive) || fileName.endsWith(".nc", Qt::CaseInsensitive) || fileName.endsWith(".ncc", Qt::CaseInsensitive)
           || fileName.endsWith(".ngc", Qt::CaseInsensitive) || fileName.endsWith(".tap", Qt::CaseInsensitive) || fileName.endsWith(".gcode", Qt::CaseInsensitive);
 }
 
-bool frmMain::isHeightmapFile(QString fileName)
+bool CandleMain::isHeightmapFile(QString fileName)
 {
     return fileName.endsWith(".map", Qt::CaseInsensitive);
 }
 
-double frmMain::toolZPosition()
+double CandleMain::toolZPosition()
 {
     return m_toolDrawer.toolPosition().z();
 }
 
-void frmMain::preloadSettings()
+void CandleMain::preloadSettings()
 {
     QSettings set(m_settingsFileName, QSettings::IniFormat);
     set.setIniCodec("UTF-8");
@@ -502,7 +502,7 @@ void frmMain::preloadSettings()
     QGLFormat::setDefaultFormat(fmt);
 }
 
-void frmMain::updateControlsState()
+void CandleMain::updateControlsState()
 {
     bool portOpened = SerialIf_IsOpen();
 
@@ -553,6 +553,7 @@ void frmMain::updateControlsState()
     {
         ui->txtStatus->setText(tr("Not connected"));
         ui->txtStatus->setStyleSheet(QString("background-color: palette(button); color: palette(text);"));
+        setLimitSwitchesUnknown();
     }
 
     this->setWindowTitle(m_programFileName.isEmpty() ? qApp->applicationDisplayName() : m_programFileName.mid(m_programFileName.lastIndexOf("/") + 1) + " - " + qApp->applicationDisplayName());
@@ -599,7 +600,8 @@ void frmMain::updateControlsState()
     ui->cboJogFeed->setStyleSheet(ui->cboJogStep->styleSheet());
 
     ui->chkTestMode->setVisible(!m_heightMapMode);
-    ui->chkAutoScroll->setVisible(ui->splitter->sizes()[1] && !m_heightMapMode);
+    const QList<int> splitterSizes = ui->splitter->sizes();
+    ui->chkAutoScroll->setVisible(splitterSizes.size() > 1 && splitterSizes[1] && !m_heightMapMode);
 
     ui->tblHeightMap->setVisible(m_heightMapMode);
     ui->tblProgram->setVisible(!m_heightMapMode);
@@ -619,7 +621,7 @@ void frmMain::updateControlsState()
     m_selectionDrawer.setVisible(!ui->cmdHeightMapMode->isChecked());    
 }
 
-void frmMain::sendCommand(QString command, int tableIndex, bool showInConsole)
+void CandleMain::sendCommand(QString command, int tableIndex, bool showInConsole)
 {
  
     if (!SerialIf_IsOpen() || !m_resetCompleted)
@@ -647,11 +649,20 @@ void frmMain::sendCommand(QString command, int tableIndex, bool showInConsole)
     mCommandsWait.push_back(cq);
 }
 
-void frmMain::GrblReset()
+void CandleMain::GrblReset()
 {
     qDebug() << "GRBL Reset";
 
     ui->txtConsole->clear();
+#ifdef QT_WIN_SNAIL
+    if (m_logConnect)
+    {
+        ui->txtConsole->appendPlainText(m_Protocol == PROT_GRIP ? "GrIP" : "GRBL 1.1");
+        ui->txtConsole->appendPlainText("Serial OK");
+        m_logConnect = false;
+    }
+    ui->txtConsole->appendPlainText("GRBL Reset");
+#endif
 
     // Reset: 0x18
     if(m_Protocol == PROT_GRBL1_1)
@@ -678,6 +689,7 @@ void frmMain::GrblReset()
     //m_updateSpindleSpeed = true;
     m_lastGrblStatus = -1;
     m_statusReceived = true;
+    setLimitSwitchesUnknown();
 
     // Drop all remaining commands in buffer
     m_CommandAttributesList.clear();
@@ -719,7 +731,7 @@ void frmMain::GrblReset()
     updateControlsState();
 }
 
-int frmMain::BufferLength()
+int CandleMain::BufferLength()
 {
     int length = 0;
 
@@ -732,7 +744,7 @@ int frmMain::BufferLength()
     return length;
 }
 
-void frmMain::onProcessData()
+void CandleMain::onProcessData()
 {
     RX_Packet_t dat;
      switch (m_Protocol)
@@ -759,7 +771,7 @@ void frmMain::onProcessData()
     }
 }
 
-void frmMain::onSendSerial()
+void CandleMain::onSendSerial()
 {
      if(mCommandsWait.size() > 0)
     {
@@ -818,7 +830,7 @@ void frmMain::onSendSerial()
     }
 }
 
-void frmMain::onTimerUpdateSpindleParser()
+void CandleMain::onTimerUpdateSpindleParser()
 {
     if (SerialIf_IsOpen() && !m_homing && !ui->cmdFilePause->isChecked() && mCommandsWait.size() == 0)
     {
@@ -836,7 +848,56 @@ void frmMain::onTimerUpdateSpindleParser()
     }
 }
 
-void frmMain::onTimerStatusQuery()
+void CandleMain::pollStatus()
+{
+    onTimerStatusQuery();
+}
+
+bool CandleMain::stateQueryActive() const
+{
+#ifdef QT_WIN_SNAIL
+    return m_stateQueryActive;
+#else
+    return m_timerStateQuery.isActive();
+#endif
+}
+
+int CandleMain::stateQueryIntervalMs() const
+{
+#ifdef QT_WIN_SNAIL
+    return m_stateQueryIntervalMs;
+#else
+    return m_timerStateQuery.interval();
+#endif
+}
+
+void CandleMain::startStateQuery()
+{
+    m_stateQueryActive = true;
+#ifndef QT_WIN_SNAIL
+    m_timerStateQuery.start(m_stateQueryIntervalMs > 0 ? m_stateQueryIntervalMs : 200);
+#endif
+}
+
+void CandleMain::stopStateQuery()
+{
+    m_stateQueryActive = false;
+#ifndef QT_WIN_SNAIL
+    m_timerStateQuery.stop();
+#endif
+}
+
+void CandleMain::setStateQueryInterval(int ms)
+{
+    if (ms <= 0)
+        ms = 200;
+    m_stateQueryIntervalMs = ms;
+#ifndef QT_WIN_SNAIL
+    m_timerStateQuery.setInterval(ms);
+#endif
+}
+
+void CandleMain::onTimerStatusQuery()
 {
     if (SerialIf_IsOpen() && m_resetCompleted && m_statusReceived)
     {
@@ -856,15 +917,18 @@ void frmMain::onTimerStatusQuery()
         m_statusReceived = false;
     }
 
+    if (!SerialIf_IsOpen() || !m_limitStatusValid || m_limitStatusAge.elapsed() > 1000)
+        setLimitSwitchesUnknown();
+
     ui->glwVisualizer->setBufferState(QString(tr("Buffer: %1 / %2 / %3")).arg(BufferLength()).arg(mCommandsSent.size()).arg(mCommandsWait.size()));
 }
 
-void frmMain::onVisualizatorRotationChanged()
+void CandleMain::onVisualizatorRotationChanged()
 {
     ui->cmdIsometric->setChecked(false);
 }
 
-void frmMain::onScroolBarAction(int action)
+void CandleMain::onScroolBarAction(int action)
 {
     Q_UNUSED(action)
 
@@ -874,12 +938,12 @@ void frmMain::onScroolBarAction(int action)
     }
 }
 
-void frmMain::onJogTimer()
+void CandleMain::onJogTimer()
 {
     m_jogBlock = false;
 }
 
-void frmMain::placeVisualizerButtons()
+void CandleMain::placeVisualizerButtons()
 {
     ui->cmdIsometric->move(ui->glwVisualizer->width() - ui->cmdIsometric->width() - 8, 8);
     ui->cmdTop->move(ui->cmdIsometric->geometry().left() - ui->cmdTop->width() - 8, 8);
@@ -888,18 +952,18 @@ void frmMain::placeVisualizerButtons()
     ui->cmdFit->move(ui->glwVisualizer->width() - ui->cmdFit->width() - 8, ui->cmdLeft->geometry().bottom() + 8);
 }
 
-void frmMain::clearTable()
+void CandleMain::clearTable()
 {
     m_programModel.clear();
     m_programModel.insertRow(0);
 }
 
-void frmMain::on_cmdFit_clicked()
+void CandleMain::on_cmdFit_clicked()
 {
     ui->glwVisualizer->fitDrawable(m_currentDrawer);
 }
 
-void frmMain::on_cmdFileSend_clicked()
+void CandleMain::on_cmdFileSend_clicked()
 {
     if (m_currentModel->rowCount() == 1)
     {
@@ -940,7 +1004,7 @@ void frmMain::on_cmdFileSend_clicked()
     sendNextFileCommands();
 }
 
-void frmMain::onActSendFromLineTriggered()
+void CandleMain::onActSendFromLineTriggered()
 {
     if (m_currentModel->rowCount() == 1)
         return;
@@ -1077,7 +1141,7 @@ void frmMain::onActSendFromLineTriggered()
     sendNextFileCommands();
 }
 
-void frmMain::on_cmdFileAbort_clicked()
+void CandleMain::on_cmdFileAbort_clicked()
 {
     m_aborting = true;
 
@@ -1103,12 +1167,12 @@ void frmMain::on_cmdFileAbort_clicked()
     }
 }
 
-void frmMain::storeParserState()
+void CandleMain::storeParserState()
 {    
     m_storedParserStatus = ui->glwVisualizer->parserStatus().remove(QRegExp("GC:|\\[|\\]|G[01234]\\s|M[0345]+\\s|\\sF[\\d\\.]+|\\sS[\\d\\.]+"));
 }
 
-void frmMain::restoreParserState()
+void CandleMain::restoreParserState()
 {
     if (!m_storedParserStatus.isEmpty())
     {
@@ -1116,24 +1180,24 @@ void frmMain::restoreParserState()
     }
 }
 
-void frmMain::storeOffsets()
+void CandleMain::storeOffsets()
 {
 //    sendCommand2("$#", -2, m_settings->showUICommands());
 }
 
-void frmMain::restoreOffsets()
+void CandleMain::restoreOffsets()
 {
     // Still have pre-reset working position
     sendCommand(QString("G21G53G90X%1Y%2Z%3").arg(toMetric(ui->txtMPosX->text().toDouble()))
                                        .arg(toMetric(ui->txtMPosY->text().toDouble()))
                                        .arg(toMetric(ui->txtMPosZ->text().toDouble())), -1, m_settings->showUICommands());
 
-    sendCommand(QString("G21G92X%1Y%2Z%3").arg(toMetric(ui->txtWPosX->value()))
-                                       .arg(toMetric(ui->txtWPosY->value()))
-                                       .arg(toMetric(ui->txtWPosZ->value())), -1, m_settings->showUICommands());
+    sendCommand(QString("G21G92X%1Y%2Z%3").arg(toMetric(ui->txtWPosX->text().toDouble()))
+                                       .arg(toMetric(ui->txtWPosY->text().toDouble()))
+                                       .arg(toMetric(ui->txtWPosZ->text().toDouble())), -1, m_settings->showUICommands());
 }
 
-void frmMain::sendNextFileCommands()
+void CandleMain::sendNextFileCommands()
 {
     if (m_CommandQueueList.length() > 0)
         return;
@@ -1150,7 +1214,7 @@ void frmMain::sendNextFileCommands()
     }
 }
 
-void frmMain::on_actServiceSettings_triggered()
+void CandleMain::on_actServiceSettings_triggered()
 {
     if (m_settings->exec())
     {
@@ -1170,7 +1234,7 @@ bool buttonLessThan(StyledToolButton *b1, StyledToolButton *b2)
     return b1->objectName().right(1).toDouble() < b2->objectName().right(1).toDouble();
 }
 
-void frmMain::updateParser()
+void CandleMain::updateParser()
 {
     QElapsedTimer time;
 
@@ -1248,7 +1312,7 @@ void frmMain::updateParser()
     qDebug() << "Update parser time: " << time.elapsed();
 }
 
-void frmMain::on_cmdCommandSend_clicked()
+void CandleMain::on_cmdCommandSend_clicked()
 {
     QString command = ui->cboCommand->currentText();
 
@@ -1261,12 +1325,12 @@ void frmMain::on_cmdCommandSend_clicked()
     sendCommand(command, -1);
 }
 
-void frmMain::on_actFileOpen_triggered()
+void CandleMain::on_actFileOpen_triggered()
 {
     on_cmdFileOpen_clicked();
 }
 
-void frmMain::on_cmdHome_clicked()
+void CandleMain::on_cmdHome_clicked()
 {
     m_homing = true;
     m_updateSpindleSpeed = true;
@@ -1274,7 +1338,7 @@ void frmMain::on_cmdHome_clicked()
     sendCommand("$H", -1, m_settings->showUICommands());
 }
 
-void frmMain::on_cmdTouch_clicked()
+void CandleMain::on_cmdTouch_clicked()
 {
 //    m_homing = true;
 
@@ -1286,7 +1350,7 @@ void frmMain::on_cmdTouch_clicked()
     }
 }
 
-void frmMain::on_cmdZeroX_clicked()
+void CandleMain::on_cmdZeroX_clicked()
 {
     m_settingZeroX = true;
 
@@ -1297,7 +1361,7 @@ void frmMain::on_cmdZeroX_clicked()
     sendCommand("$#", -2, m_settings->showUICommands());
 }
 
-void frmMain::on_cmdZeroY_clicked()
+void CandleMain::on_cmdZeroY_clicked()
 {
     m_settingZeroXY = true;
 
@@ -1308,7 +1372,7 @@ void frmMain::on_cmdZeroY_clicked()
     sendCommand("$#", -2, m_settings->showUICommands());
 }
 
-void frmMain::on_cmdZeroZ_clicked()
+void CandleMain::on_cmdZeroZ_clicked()
 {
     m_settingZeroZ = true;
 
@@ -1319,7 +1383,7 @@ void frmMain::on_cmdZeroZ_clicked()
     sendCommand("$#", -2, m_settings->showUICommands());
 }
 
-void frmMain::on_cmdRestoreOrigin_clicked()
+void CandleMain::on_cmdRestoreOrigin_clicked()
 {
     // Restore offset
     // G21: unit mm
@@ -1355,19 +1419,19 @@ void frmMain::on_cmdRestoreOrigin_clicked()
     }
 }
 
-void frmMain::on_cmdReset_clicked()
+void CandleMain::on_cmdReset_clicked()
 {
     GrblReset();
 }
 
-void frmMain::on_cmdUnlock_clicked()
+void CandleMain::on_cmdUnlock_clicked()
 {
     m_updateSpindleSpeed = true;
 
     sendCommand("$X", -1, m_settings->showUICommands());
 }
 
-void frmMain::on_cmdSafePosition_clicked()
+void CandleMain::on_cmdSafePosition_clicked()
 {
     QStringList list = m_settings->safePositionCommand().split(";");
 
@@ -1377,7 +1441,7 @@ void frmMain::on_cmdSafePosition_clicked()
     }
 }
 
-void frmMain::on_cmdSpindle_toggled(bool checked)
+void CandleMain::on_cmdSpindle_toggled(bool checked)
 {
     ui->grpSpindle->setProperty("overrided", checked);
     style()->unpolish(ui->grpSpindle);
@@ -1396,7 +1460,7 @@ void frmMain::on_cmdSpindle_toggled(bool checked)
     }
 }
 
-void frmMain::on_cmdSpindle_clicked(bool checked)
+void CandleMain::on_cmdSpindle_clicked(bool checked)
 {
     if (ui->cmdFilePause->isChecked())
     {
@@ -1419,7 +1483,7 @@ void frmMain::on_cmdSpindle_clicked(bool checked)
     }
 }
 
-void frmMain::on_chkTestMode_clicked(bool checked)
+void CandleMain::on_chkTestMode_clicked(bool checked)
 {
     if (checked)
     {
@@ -1435,7 +1499,7 @@ void frmMain::on_chkTestMode_clicked(bool checked)
     }
 }
 
-void frmMain::on_cmdFilePause_clicked(bool checked)
+void CandleMain::on_cmdFilePause_clicked(bool checked)
 {
     // Feed hold / Cycle Resume
     if(m_Protocol == PROT_GRBL1_1)
@@ -1451,7 +1515,7 @@ void frmMain::on_cmdFilePause_clicked(bool checked)
     }
 }
 
-void frmMain::on_cmdFileReset_clicked()
+void CandleMain::on_cmdFileReset_clicked()
 {
     m_fileCommandIndex = 0;
     m_fileProcessedCommandIndex = 0;
@@ -1512,7 +1576,7 @@ void frmMain::on_cmdFileReset_clicked()
     }
 }
 
-void frmMain::on_actFileNew_triggered()
+void CandleMain::on_actFileNew_triggered()
 {
     qDebug() << "changes:" << m_fileChanged << m_heightMapChanged;
 
@@ -1577,12 +1641,12 @@ void frmMain::on_actFileNew_triggered()
     updateControlsState();
 }
 
-void frmMain::on_cmdClearConsole_clicked()
+void CandleMain::on_cmdClearConsole_clicked()
 {
     ui->txtConsole->clear();
 }
 
-bool frmMain::saveProgramToFile(QString fileName, GCodeTableModel *model)
+bool CandleMain::saveProgramToFile(QString fileName, GCodeTableModel *model)
 {
     QFile file(fileName);
     QDir dir;
@@ -1607,7 +1671,7 @@ bool frmMain::saveProgramToFile(QString fileName, GCodeTableModel *model)
     return true;
 }
 
-void frmMain::on_actFileSaveTransformedAs_triggered()
+void CandleMain::on_actFileSaveTransformedAs_triggered()
 {
     QString fileName = (QFileDialog::getSaveFileName(this, tr("Save file as"), m_lastFolder, tr("G-Code files (*.nc *.ncc *.ngc *.tap *.txt *.gcode)")));
 
@@ -1617,7 +1681,7 @@ void frmMain::on_actFileSaveTransformedAs_triggered()
     }
 }
 
-void frmMain::on_actFileSaveAs_triggered()
+void CandleMain::on_actFileSaveAs_triggered()
 {
     if (!m_heightMapMode)
     {
@@ -1652,7 +1716,7 @@ void frmMain::on_actFileSaveAs_triggered()
     }
 }
 
-void frmMain::on_actFileSave_triggered()
+void CandleMain::on_actFileSave_triggered()
 {
     if (!m_heightMapMode)
     {
@@ -1681,32 +1745,32 @@ void frmMain::on_actFileSave_triggered()
     }
 }
 
-void frmMain::on_cmdTop_clicked()
+void CandleMain::on_cmdTop_clicked()
 {
     ui->glwVisualizer->setTopView();
 }
 
-void frmMain::on_cmdFront_clicked()
+void CandleMain::on_cmdFront_clicked()
 {
     ui->glwVisualizer->setFrontView();
 }
 
-void frmMain::on_cmdLeft_clicked()
+void CandleMain::on_cmdLeft_clicked()
 {
     ui->glwVisualizer->setLeftView();
 }
 
-void frmMain::on_cmdIsometric_clicked()
+void CandleMain::on_cmdIsometric_clicked()
 {
     ui->glwVisualizer->setIsometricView();
 }
 
-void frmMain::on_actAbout_triggered()
+void CandleMain::on_actAbout_triggered()
 {
     m_frmAbout.exec();
 }
 
-bool frmMain::DataIsEnd(QString data)
+bool CandleMain::DataIsEnd(QString data)
 {
     QStringList ends;
 
@@ -1729,7 +1793,7 @@ bool frmMain::DataIsEnd(QString data)
     return false;
 }
 
-bool frmMain::DataIsFloating(QString data)
+bool CandleMain::DataIsFloating(QString data)
 {
     QStringList ends;
 
@@ -1750,7 +1814,7 @@ bool frmMain::DataIsFloating(QString data)
     return false;
 }
 
-bool frmMain::DataIsReset(QString data)
+bool CandleMain::DataIsReset(QString data)
 {
     //return QRegExp("^GRBL\\s\\d\\.\\d").indexIn(data.toUpper()) != -1;
     QString g("GRBL 1.1");
@@ -1758,7 +1822,7 @@ bool frmMain::DataIsReset(QString data)
     return data.toUpper().contains(g);
 }
 
-QString frmMain::FeedOverride(QString command)
+QString CandleMain::FeedOverride(QString command)
 {
     // Feed override if not in heightmap probing mode
 //    if (!ui->cmdHeightMapMode->isChecked()) command = GcodePreprocessorUtils::overrideSpeed(command, ui->chkFeedOverride->isChecked() ?
@@ -1767,7 +1831,7 @@ QString frmMain::FeedOverride(QString command)
     return command;
 }
 
-void frmMain::on_grpOverriding_toggled(bool checked)
+void CandleMain::on_grpOverriding_toggled(bool checked)
 {
     if (checked)
     {
@@ -1785,7 +1849,7 @@ void frmMain::on_grpOverriding_toggled(bool checked)
     ui->widgetFeed->setVisible(checked);
 }
 
-void frmMain::on_grpSpindle_toggled(bool checked)
+void CandleMain::on_grpSpindle_toggled(bool checked)
 {
     if (checked)
     {
@@ -1801,17 +1865,17 @@ void frmMain::on_grpSpindle_toggled(bool checked)
     ui->widgetSpindle->setVisible(checked);
 }
 
-void frmMain::on_grpUserCommands_toggled(bool checked)
+void CandleMain::on_grpUserCommands_toggled(bool checked)
 {
     ui->widgetUserCommands->setVisible(checked);
 }
 
-int frmMain::getConsoleMinHeight()
+int CandleMain::getConsoleMinHeight()
 {
     return ui->grpConsole->height() - ui->grpConsole->contentsRect().height() + ui->spacerConsole->geometry().height() + ui->grpConsole->layout()->margin() * 2 + ui->cboCommand->height();
 }
 
-void frmMain::onConsoleResized(QSize size)
+void CandleMain::onConsoleResized(QSize size)
 {
     Q_UNUSED(size)
 
@@ -1824,12 +1888,12 @@ void frmMain::onConsoleResized(QSize size)
     }
 }
 
-void frmMain::onPanelsSizeChanged(QSize size)
+void CandleMain::onPanelsSizeChanged(QSize size)
 {
     ui->splitPanels->setSizes(QList<int>() << size.height() + 4  << ui->splitPanels->height() - size.height() - 4 - ui->splitPanels->handleWidth());
 }
 
-void frmMain::on_tblProgram_customContextMenuRequested(const QPoint &pos)
+void CandleMain::on_tblProgram_customContextMenuRequested(const QPoint &pos)
 {
     if (m_processingFile)
     {
@@ -1850,17 +1914,19 @@ void frmMain::on_tblProgram_customContextMenuRequested(const QPoint &pos)
     m_tableMenu->popup(ui->tblProgram->viewport()->mapToGlobal(pos));
 }
 
-void frmMain::on_splitter_splitterMoved(int pos, int index)
+void CandleMain::on_splitter_splitterMoved(int pos, int index)
 {
     Q_UNUSED(pos)
     Q_UNUSED(index)
 
-    static bool tableCollapsed = ui->splitter->sizes()[1] == 0;
+    const QList<int> splitterSizes = ui->splitter->sizes();
+    const int tableSize = splitterSizes.size() > 1 ? splitterSizes[1] : 0;
+    static bool tableCollapsed = tableSize == 0;
 
-    if ((ui->splitter->sizes()[1] == 0) != tableCollapsed)
+    if ((tableSize == 0) != tableCollapsed)
     {
         this->setUpdatesEnabled(false);
-        ui->chkAutoScroll->setVisible(ui->splitter->sizes()[1] && !m_heightMapMode);
+        ui->chkAutoScroll->setVisible(tableSize && !m_heightMapMode);
         updateLayouts();
         resizeCheckBoxes();
 
@@ -1868,17 +1934,17 @@ void frmMain::on_splitter_splitterMoved(int pos, int index)
         ui->chkAutoScroll->repaint();
 
         // Store collapsed state
-        tableCollapsed = ui->splitter->sizes()[1] == 0;
+        tableCollapsed = tableSize == 0;
     }
 }
 
-void frmMain::updateLayouts()
+void CandleMain::updateLayouts()
 {
     this->update();
     qApp->processEvents(QEventLoop::ExcludeUserInputEvents);
 }
 
-void frmMain::addRecentFile(QString fileName)
+void CandleMain::addRecentFile(QString fileName)
 {
     m_recentFiles.removeAll(fileName);
     m_recentFiles.append(fileName);
@@ -1889,7 +1955,7 @@ void frmMain::addRecentFile(QString fileName)
     }
 }
 
-void frmMain::onActRecentFileTriggered()
+void CandleMain::onActRecentFileTriggered()
 {
     QAction *action = static_cast<QAction*>(sender());
     QString fileName = action->text();
@@ -1906,7 +1972,7 @@ void frmMain::onActRecentFileTriggered()
     }
 }
 
-void frmMain::onCboCommandReturnPressed()
+void CandleMain::onCboCommandReturnPressed()
 {
     QString command = ui->cboCommand->currentText();
 
@@ -1918,7 +1984,7 @@ void frmMain::onCboCommandReturnPressed()
     sendCommand(command, -1);
 }
 
-void frmMain::updateRecentFilesMenu()
+void CandleMain::updateRecentFilesMenu()
 {
     foreach (QAction * action, ui->mnuRecent->actions())
     {
@@ -1941,7 +2007,7 @@ void frmMain::updateRecentFilesMenu()
     updateControlsState();
 }
 
-void frmMain::on_actRecentClear_triggered()
+void CandleMain::on_actRecentClear_triggered()
 {
     if (!m_heightMapMode)
         m_recentFiles.clear();
@@ -1951,17 +2017,17 @@ void frmMain::on_actRecentClear_triggered()
     updateRecentFilesMenu();
 }
 
-double frmMain::toMetric(double value)
+double CandleMain::toMetric(double value)
 {
     return m_settings->units() == 0 ? value : value * 25.4;
 }
 
-bool frmMain::compareCoordinates(double x, double y, double z)
+bool CandleMain::compareCoordinates(double x, double y, double z)
 {
     return ui->txtMPosX->text().toDouble() == x && ui->txtMPosY->text().toDouble() == y && ui->txtMPosZ->text().toDouble() == z;
 }
 
-void frmMain::onCmdUserClicked(bool checked)
+void CandleMain::onCmdUserClicked(bool checked)
 {
     Q_UNUSED(checked);
 
@@ -1975,7 +2041,7 @@ void frmMain::onCmdUserClicked(bool checked)
     }
 }
 
-void frmMain::onOverridingToggled(bool checked)
+void CandleMain::onOverridingToggled(bool checked)
 {
     Q_UNUSED(checked);
 
@@ -1985,7 +2051,7 @@ void frmMain::onOverridingToggled(bool checked)
     ui->grpOverriding->ensurePolished();
 }
 
-void frmMain::UpdateOverride(SliderBox *slider, int value, char command)
+void CandleMain::UpdateOverride(SliderBox *slider, int value, char command)
 {
     slider->setCurrentValue(value);
 
@@ -2023,17 +2089,17 @@ void frmMain::UpdateOverride(SliderBox *slider, int value, char command)
     }
 }
 
-void frmMain::on_cmdSpindle_triggered(QAction *arg1)
+void CandleMain::on_cmdSpindle_triggered(QAction *arg1)
 {
     Q_UNUSED(arg1);
 }
 
-void frmMain::on_btnReload_clicked()
+void CandleMain::on_btnReload_clicked()
 {
     this->UpdateComPorts();
 }
 
-void frmMain::on_btnConnect_clicked()
+void CandleMain::on_btnConnect_clicked()
 {
     if(!SerialIf_IsOpen())
     {
@@ -2073,6 +2139,9 @@ void frmMain::on_btnConnect_clicked()
 
                 m_timerRead.start(ReceiveTimerInterval_ms);
 
+#ifdef QT_WIN_SNAIL
+                m_logConnect = true;
+#endif
                 GrblReset();
             }
             else
@@ -2146,7 +2215,7 @@ void frmMain::on_btnConnect_clicked()
     }
 }
 
-void frmMain::on_comboInterface_currentTextChanged(const QString &arg1)
+void CandleMain::on_comboInterface_currentTextChanged(const QString &arg1)
 {
     if(arg1 == "ETHERNET")
     {
@@ -2162,7 +2231,7 @@ void frmMain::on_comboInterface_currentTextChanged(const QString &arg1)
     }
 }
 
-void frmMain::on_actionHard_Reset_triggered()
+void CandleMain::on_actionHard_Reset_triggered()
 {
     if(SerialIf_IsOpen())
     {
@@ -2184,12 +2253,12 @@ void frmMain::on_actionHard_Reset_triggered()
     }
 }
 
-void frmMain::on_actionSet_TLS_Position_triggered()
+void CandleMain::on_actionSet_TLS_Position_triggered()
 {
     sendCommand("$P", -1, m_settings->showUICommands());
 }
 
-void frmMain::on_actionDisable_Stepper_triggered()
+void CandleMain::on_actionDisable_Stepper_triggered()
 {
     if(SerialIf_IsOpen())
     {

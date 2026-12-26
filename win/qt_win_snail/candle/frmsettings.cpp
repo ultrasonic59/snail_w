@@ -14,7 +14,8 @@
 
 frmSettings::frmSettings(QWidget *parent) :
     QDialog(parent),
-    ui(new Ui::frmSettings)
+    ui(new Ui::frmSettings),
+    m_heightmapProbingFeed(0)
 {
     ui->setupUi(this);
 
@@ -316,12 +317,12 @@ void frmSettings::setRapidSpeed(int rapidSpeed)
 
 int frmSettings::heightmapProbingFeed()
 {
-    return ui->txtHeightMapProbingFeed->value();
+    return m_heightmapProbingFeed;
 }
 
 void frmSettings::setHeightmapProbingFeed(int heightmapProbingFeed)
 {
-    ui->txtHeightMapProbingFeed->setValue(heightmapProbingFeed);
+    m_heightmapProbingFeed = heightmapProbingFeed;
 }
 
 int frmSettings::acceleration()
@@ -446,22 +447,22 @@ void frmSettings::setSimplifyPrecision(double simplifyPrecision)
 
 bool frmSettings::panelUserCommands()
 {
-    return ui->chkPanelUserCommands->isChecked();
+    return false;
 }
 
 void frmSettings::setPanelUserCommands(bool value)
 {
-    ui->chkPanelUserCommands->setChecked(value);
+    Q_UNUSED(value);
 }
 
 bool frmSettings::panelHeightmap()
 {
-    return ui->chkPanelHeightmap->isChecked();
+    return false;
 }
 
 void frmSettings::setPanelHeightmap(bool panelHeightmap)
 {
-    ui->chkPanelHeightmap->setChecked(panelHeightmap);
+    Q_UNUSED(panelHeightmap);
 }
 
 bool frmSettings::panelSpindle()
@@ -549,12 +550,16 @@ void frmSettings::setDrawModeVectors(bool value)
 
 QString frmSettings::userCommands(int index)
 {
-    return this->findChild<QLineEdit*>(QString("txtUserCommand%1").arg(index))->text();
+    if (index < 0 || index > 3)
+        return QString();
+    return m_userCommands[index];
 }
 
 void frmSettings::setUserCommands(int index, QString commands)
 {
-    this->findChild<QLineEdit*>(QString("txtUserCommand%1").arg(index))->setText(commands);
+    if (index < 0 || index > 3)
+        return;
+    m_userCommands[index] = commands;
 }
 
 bool frmSettings::ignoreErrors()

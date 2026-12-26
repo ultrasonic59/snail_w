@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QList>
 #include <QByteArray>
+#include <QString>
 #include <QtCore/QtGlobal>
 #include <QtSerialPort/QSerialPort>
 #include <QTimer>
@@ -157,21 +158,36 @@ class CcmdSender : public QObject
 public:
 ////	explicit CcmdSender(QObject *parent = 0);
 	explicit CcmdSender(bool* p_data_ready = 0, can_message_t* p_rsv_msg=nullptr
-		, dev_state_t* p_dev_state=nullptr);
+		, dev_state_t* p_dev_state=nullptr,bool* p_use_grbl = nullptr);
 	bool isConnected() const;
+	bool isRawOpen() const;
 	QString COM_port_name;
 	void config_port();
     void connectToDev();
 	void disconnectToDev();
+	bool openRaw(const QString& port, int baud);
+	void closeRaw();
+	void clearRaw();
+	QString portError() const;
+	qint64 writeRaw(const QByteArray& data);
+	qint64 writeRaw(const char* data, qint64 len);
+	bool canReadLineRaw();
+	qint64 bytesAvailableRaw();
+	QByteArray readLineRaw();
+	QByteArray readRaw(int max);
 	////bool getAllData(sensors_data_t *data ) ;
 	bool* p_data_ready;
+	bool* p_use_grbl;
 	can_message_t* p_rsv_msg;
 	dev_state_t *p_dev_state;
 private:
     QSerialPort *m_pSerialPort;
     bool m_isConnected;
+	bool m_rawMode;
+	QByteArray m_rawBuffer;
+	void pullRaw();
 	bool getVers(char *vers); 
-	bool setBaudRate(quint32 br);
+	bool setCanBaudRate(quint32 br);
 	bool canOpen(void);
 	bool canClose(void);
 
@@ -186,6 +202,16 @@ public:
 public slots:
 	void sl_set_com_name(QString);
 	void sl_connect(bool);
+	bool sl_openRaw(QString port, int baud);
+	void sl_closeRaw();
+	bool sl_rawOpen();
+	void sl_clearRaw();
+	QString sl_portError();
+	qint64 sl_writeRaw(QByteArray data);
+	bool sl_canReadLine();
+	qint64 sl_bytesAvailable();
+	QByteArray sl_readLineRaw();
+	QByteArray sl_readRaw(int max);
 	///void SlSendCmd(can_message_t* msg);
 	bool sl_can_send_msg(can_message_t &msg);
 	bool sl_can_send_msg1(can_message_t* msg);
@@ -202,8 +228,5 @@ signals:
 	void s_state_changed(quint8);
 
 };
-
-
-
 
 #endif // _CMD_SENDER_H_

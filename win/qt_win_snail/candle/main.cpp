@@ -30,7 +30,7 @@
 #include "parser/gcodeparser.h"
 #include "parser/gcodeviewparse.h"
 
-#include "frmmain.h"
+#include "candlemain.h"
 
 int main(int argc, char *argv[])
 {
@@ -105,7 +105,7 @@ int main(int argc, char *argv[])
 
     a.setStyleSheet(a.styleSheet() + "QWidget {font-size: 8pt}");
 
-    frmMain w;
+    CandleMain w;
     w.show();
 
 //    qDebug() << GcodePreprocessorUtils::overrideSpeed("G0 X0 Y10 Z200 F123", 50);

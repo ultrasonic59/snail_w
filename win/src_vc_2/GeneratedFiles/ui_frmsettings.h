@@ -84,22 +84,6 @@ public:
     QCheckBox *chkMoveOnRestore;
     QComboBox *cboRestoreMode;
     QSpacerItem *horizontalSpacer_16;
-    GroupBox *groupBox_5;
-    QVBoxLayout *verticalLayout_12;
-    QLabel *label_34;
-    QLineEdit *txtUserCommand0;
-    QLabel *label_36;
-    QLineEdit *txtUserCommand1;
-    QLabel *label_37;
-    QLineEdit *txtUserCommand2;
-    QLabel *label_39;
-    QLineEdit *txtUserCommand3;
-    GroupBox *groupBox_4;
-    QVBoxLayout *verticalLayout_11;
-    QGridLayout *gridLayout_9;
-    QLabel *label_38;
-    QSpacerItem *horizontalSpacer_8;
-    QSpinBox *txtHeightMapProbingFeed;
     GroupBox *grpParser;
     QVBoxLayout *verticalLayout_8;
     QHBoxLayout *horizontalLayout_11;
@@ -152,8 +136,6 @@ public:
     QCheckBox *chkAutocompletion;
     GroupBox *grpPanels;
     QGridLayout *gridLayout_3;
-    QCheckBox *chkPanelUserCommands;
-    QCheckBox *chkPanelHeightmap;
     QCheckBox *chkPanelJog;
     QCheckBox *chkPanelSpindle;
     QCheckBox *chkPanelOverriding;
@@ -515,97 +497,6 @@ public:
 
         verticalLayout_4->addWidget(groupBox_2);
 
-        groupBox_5 = new GroupBox(scrollAreaWidgetContents);
-        groupBox_5->setObjectName(QString::fromUtf8("groupBox_5"));
-        verticalLayout_12 = new QVBoxLayout(groupBox_5);
-        verticalLayout_12->setObjectName(QString::fromUtf8("verticalLayout_12"));
-        label_34 = new QLabel(groupBox_5);
-        label_34->setObjectName(QString::fromUtf8("label_34"));
-        label_34->setStyleSheet(QString::fromUtf8("padding-top: 3;"));
-        label_34->setIndent(0);
-
-        verticalLayout_12->addWidget(label_34);
-
-        txtUserCommand0 = new QLineEdit(groupBox_5);
-        txtUserCommand0->setObjectName(QString::fromUtf8("txtUserCommand0"));
-        txtUserCommand0->setAlignment(Qt::AlignCenter);
-
-        verticalLayout_12->addWidget(txtUserCommand0);
-
-        label_36 = new QLabel(groupBox_5);
-        label_36->setObjectName(QString::fromUtf8("label_36"));
-        label_36->setStyleSheet(QString::fromUtf8("padding-top: 3;"));
-        label_36->setIndent(0);
-
-        verticalLayout_12->addWidget(label_36);
-
-        txtUserCommand1 = new QLineEdit(groupBox_5);
-        txtUserCommand1->setObjectName(QString::fromUtf8("txtUserCommand1"));
-        txtUserCommand1->setAlignment(Qt::AlignCenter);
-
-        verticalLayout_12->addWidget(txtUserCommand1);
-
-        label_37 = new QLabel(groupBox_5);
-        label_37->setObjectName(QString::fromUtf8("label_37"));
-        label_37->setStyleSheet(QString::fromUtf8("padding-top: 3;"));
-        label_37->setIndent(0);
-
-        verticalLayout_12->addWidget(label_37);
-
-        txtUserCommand2 = new QLineEdit(groupBox_5);
-        txtUserCommand2->setObjectName(QString::fromUtf8("txtUserCommand2"));
-        txtUserCommand2->setAlignment(Qt::AlignCenter);
-
-        verticalLayout_12->addWidget(txtUserCommand2);
-
-        label_39 = new QLabel(groupBox_5);
-        label_39->setObjectName(QString::fromUtf8("label_39"));
-        label_39->setStyleSheet(QString::fromUtf8("padding-top: 3;"));
-        label_39->setIndent(0);
-
-        verticalLayout_12->addWidget(label_39);
-
-        txtUserCommand3 = new QLineEdit(groupBox_5);
-        txtUserCommand3->setObjectName(QString::fromUtf8("txtUserCommand3"));
-        txtUserCommand3->setAlignment(Qt::AlignCenter);
-
-        verticalLayout_12->addWidget(txtUserCommand3);
-
-
-        verticalLayout_4->addWidget(groupBox_5);
-
-        groupBox_4 = new GroupBox(scrollAreaWidgetContents);
-        groupBox_4->setObjectName(QString::fromUtf8("groupBox_4"));
-        verticalLayout_11 = new QVBoxLayout(groupBox_4);
-        verticalLayout_11->setObjectName(QString::fromUtf8("verticalLayout_11"));
-        gridLayout_9 = new QGridLayout();
-        gridLayout_9->setObjectName(QString::fromUtf8("gridLayout_9"));
-        label_38 = new QLabel(groupBox_4);
-        label_38->setObjectName(QString::fromUtf8("label_38"));
-
-        gridLayout_9->addWidget(label_38, 3, 0, 1, 1);
-
-        horizontalSpacer_8 = new QSpacerItem(40, 20, QSizePolicy::Expanding, QSizePolicy::Minimum);
-
-        gridLayout_9->addItem(horizontalSpacer_8, 3, 1, 1, 1);
-
-        txtHeightMapProbingFeed = new QSpinBox(groupBox_4);
-        txtHeightMapProbingFeed->setObjectName(QString::fromUtf8("txtHeightMapProbingFeed"));
-        txtHeightMapProbingFeed->setFont(font1);
-        txtHeightMapProbingFeed->setAlignment(Qt::AlignCenter);
-        txtHeightMapProbingFeed->setButtonSymbols(QAbstractSpinBox::NoButtons);
-        txtHeightMapProbingFeed->setMaximum(99999);
-
-        gridLayout_9->addWidget(txtHeightMapProbingFeed, 3, 2, 1, 1);
-
-        gridLayout_9->setColumnStretch(1, 1);
-        gridLayout_9->setColumnStretch(2, 1);
-
-        verticalLayout_11->addLayout(gridLayout_9);
-
-
-        verticalLayout_4->addWidget(groupBox_4);
-
         grpParser = new GroupBox(scrollAreaWidgetContents);
         grpParser->setObjectName(QString::fromUtf8("grpParser"));
         verticalLayout_8 = new QVBoxLayout(grpParser);
@@ -901,30 +792,20 @@ public:
         grpPanels->setObjectName(QString::fromUtf8("grpPanels"));
         gridLayout_3 = new QGridLayout(grpPanels);
         gridLayout_3->setObjectName(QString::fromUtf8("gridLayout_3"));
-        chkPanelUserCommands = new QCheckBox(grpPanels);
-        chkPanelUserCommands->setObjectName(QString::fromUtf8("chkPanelUserCommands"));
-
-        gridLayout_3->addWidget(chkPanelUserCommands, 0, 0, 1, 1);
-
-        chkPanelHeightmap = new QCheckBox(grpPanels);
-        chkPanelHeightmap->setObjectName(QString::fromUtf8("chkPanelHeightmap"));
-
-        gridLayout_3->addWidget(chkPanelHeightmap, 0, 1, 1, 1);
-
         chkPanelJog = new QCheckBox(grpPanels);
         chkPanelJog->setObjectName(QString::fromUtf8("chkPanelJog"));
 
-        gridLayout_3->addWidget(chkPanelJog, 3, 0, 1, 1);
+        gridLayout_3->addWidget(chkPanelJog, 1, 0, 1, 1);
 
         chkPanelSpindle = new QCheckBox(grpPanels);
         chkPanelSpindle->setObjectName(QString::fromUtf8("chkPanelSpindle"));
 
-        gridLayout_3->addWidget(chkPanelSpindle, 1, 0, 1, 1);
+        gridLayout_3->addWidget(chkPanelSpindle, 0, 0, 1, 1);
 
         chkPanelOverriding = new QCheckBox(grpPanels);
         chkPanelOverriding->setObjectName(QString::fromUtf8("chkPanelOverriding"));
 
-        gridLayout_3->addWidget(chkPanelOverriding, 1, 1, 1, 1);
+        gridLayout_3->addWidget(chkPanelOverriding, 0, 1, 1, 1);
 
 
         verticalLayout_4->addWidget(grpPanels);
@@ -1188,17 +1069,6 @@ public:
         cboRestoreMode->setItemText(1, QCoreApplication::translate("frmSettings", "Space (XYZ)", nullptr));
 
         cboRestoreMode->setCurrentText(QCoreApplication::translate("frmSettings", "Plane (XY)", nullptr));
-        groupBox_5->setTitle(QCoreApplication::translate("frmSettings", "User commands", nullptr));
-        label_34->setText(QCoreApplication::translate("frmSettings", "Button 1:", nullptr));
-        txtUserCommand0->setPlaceholderText(QCoreApplication::translate("frmSettings", "Command 1; command 2; ...", nullptr));
-        label_36->setText(QCoreApplication::translate("frmSettings", "Button 2:", nullptr));
-        txtUserCommand1->setPlaceholderText(QCoreApplication::translate("frmSettings", "Command 1; command 2; ...", nullptr));
-        label_37->setText(QCoreApplication::translate("frmSettings", "Button 3:", nullptr));
-        txtUserCommand2->setPlaceholderText(QCoreApplication::translate("frmSettings", "Command 1; command 2; ...", nullptr));
-        label_39->setText(QCoreApplication::translate("frmSettings", "Button 4:", nullptr));
-        txtUserCommand3->setPlaceholderText(QCoreApplication::translate("frmSettings", "Command 1; command 2; ...", nullptr));
-        groupBox_4->setTitle(QCoreApplication::translate("frmSettings", "Heightmap", nullptr));
-        label_38->setText(QCoreApplication::translate("frmSettings", "Heightmap probing feed:", nullptr));
         grpParser->setTitle(QCoreApplication::translate("frmSettings", "Parser", nullptr));
         label_32->setText(QCoreApplication::translate("frmSettings", "Arc approximation segment size:", nullptr));
         radArcLengthMode->setText(QCoreApplication::translate("frmSettings", "by length", nullptr));
@@ -1235,8 +1105,6 @@ public:
         chkShowUICommands->setText(QCoreApplication::translate("frmSettings", "Show UI commands", nullptr));
         chkAutocompletion->setText(QCoreApplication::translate("frmSettings", "Command auto-completion", nullptr));
         grpPanels->setTitle(QCoreApplication::translate("frmSettings", "Panels", nullptr));
-        chkPanelUserCommands->setText(QCoreApplication::translate("frmSettings", "User commands", nullptr));
-        chkPanelHeightmap->setText(QCoreApplication::translate("frmSettings", "Heightmap", nullptr));
         chkPanelJog->setText(QCoreApplication::translate("frmSettings", "Jog", nullptr));
         chkPanelSpindle->setText(QCoreApplication::translate("frmSettings", "Spindle", nullptr));
         chkPanelOverriding->setText(QCoreApplication::translate("frmSettings", "Overriding", nullptr));

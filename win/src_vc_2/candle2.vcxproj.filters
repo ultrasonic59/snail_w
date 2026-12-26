@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Form Files">
@@ -57,415 +57,415 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="GrIP\CRC.c">
+    <ClCompile Include="..\qt_win_snail\candle\GrIP\CRC.c">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="GrIP\GrIP.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\GrIP\GrIP.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="interface\SerialInterface.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\interface\SerialInterface.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="parser\arcproperties.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\parser\arcproperties.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\colorpicker.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\colorpicker.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\combobox.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\combobox.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\comboboxkey.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\comboboxkey.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmabout.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\frmabout.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmmain.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\candlemain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmmain_event.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\candlemain_event.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmmain_heightmap.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\candlemain_heightmap.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmmain_jogcontrol.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\candlemain_jogcontrol.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmmain_processresponse.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\candlemain_processresponse.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmmain_settings.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\candlemain_settings.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmmain_util.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\candlemain_util.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="frmsettings.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\frmsettings.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\gcodedrawer.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\gcodedrawer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="parser\gcodeparser.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\parser\gcodeparser.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="parser\gcodepreprocessorutils.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\parser\gcodepreprocessorutils.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tables\gcodetablemodel.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\tables\gcodetablemodel.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="parser\gcodeviewparse.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\parser\gcodeviewparse.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\glwidget.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\glwidget.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="protocol\grbl1_1.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\protocol\grbl1_1.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\groupbox.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\groupbox.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\heightmapborderdrawer.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\heightmapborderdrawer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\heightmapgriddrawer.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\heightmapgriddrawer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\heightmapinterpolationdrawer.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\heightmapinterpolationdrawer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tables\heightmaptablemodel.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\tables\heightmaptablemodel.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="parser\linesegment.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\parser\linesegment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="main.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="nantmpprovider.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\nantmpprovider.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\origindrawer.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\origindrawer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="parser\pointsegment.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\parser\pointsegment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\scrollarea.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\scrollarea.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\selectiondrawer.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\selectiondrawer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\shaderdrawable.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\shaderdrawable.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\slider.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\slider.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\sliderbox.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\sliderbox.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\styledtoolbutton.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\styledtoolbutton.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="drawers\tooldrawer.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\drawers\tooldrawer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="widgets\widget.cpp">
+    <ClCompile Include="..\qt_win_snail\candle\widgets\widget.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="GrIP\CRC.h">
+    <ClInclude Include="..\qt_win_snail\candle\GrIP\CRC.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="GrIP\GrIP.h">
+    <ClInclude Include="..\qt_win_snail\candle\GrIP\GrIP.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="interface\SerialInterface.h">
+    <ClInclude Include="..\qt_win_snail\candle\interface\SerialInterface.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="parser\arcproperties.h">
+    <ClInclude Include="..\qt_win_snail\candle\parser\arcproperties.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <QtMoc Include="widgets\colorpicker.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\colorpicker.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="widgets\combobox.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\combobox.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <ClInclude Include="widgets\comboboxkey.h">
+    <ClInclude Include="..\qt_win_snail\candle\widgets\comboboxkey.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <QtMoc Include="frmabout.h">
+    <QtMoc Include="..\qt_win_snail\candle\frmabout.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="frmmain.h">
+    <QtMoc Include="..\qt_win_snail\candle\candlemain.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="frmsettings.h">
+    <QtMoc Include="..\qt_win_snail\candle\frmsettings.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="drawers\gcodedrawer.h">
+    <QtMoc Include="..\qt_win_snail\candle\drawers\gcodedrawer.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="parser\gcodeparser.h">
+    <QtMoc Include="..\qt_win_snail\candle\parser\gcodeparser.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="parser\gcodepreprocessorutils.h">
+    <QtMoc Include="..\qt_win_snail\candle\parser\gcodepreprocessorutils.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="tables\gcodetablemodel.h">
+    <QtMoc Include="..\qt_win_snail\candle\tables\gcodetablemodel.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="parser\gcodeviewparse.h">
+    <QtMoc Include="..\qt_win_snail\candle\parser\gcodeviewparse.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="widgets\glwidget.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\glwidget.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <ClInclude Include="protocol\grbl1_1.h">
+    <ClInclude Include="..\qt_win_snail\candle\protocol\grbl1_1.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <QtMoc Include="widgets\groupbox.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\groupbox.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <ClInclude Include="drawers\heightmapborderdrawer.h">
+    <ClInclude Include="..\qt_win_snail\candle\drawers\heightmapborderdrawer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="drawers\heightmapgriddrawer.h">
+    <ClInclude Include="..\qt_win_snail\candle\drawers\heightmapgriddrawer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="drawers\heightmapinterpolationdrawer.h">
+    <ClInclude Include="..\qt_win_snail\candle\drawers\heightmapinterpolationdrawer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <QtMoc Include="tables\heightmaptablemodel.h">
+    <QtMoc Include="..\qt_win_snail\candle\tables\heightmaptablemodel.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <ClInclude Include="utils\interpolation.h">
+    <ClInclude Include="..\qt_win_snail\candle\utils\interpolation.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="parser\linesegment.h">
+    <ClInclude Include="..\qt_win_snail\candle\parser\linesegment.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="nantmpprovider.h">
+    <ClInclude Include="..\qt_win_snail\candle\nantmpprovider.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="drawers\origindrawer.h">
+    <ClInclude Include="..\qt_win_snail\candle\drawers\origindrawer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="parser\pointsegment.h">
+    <ClInclude Include="..\qt_win_snail\candle\parser\pointsegment.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="utils\safequeue.h">
+    <ClInclude Include="..\qt_win_snail\candle\utils\safequeue.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <QtMoc Include="widgets\scrollarea.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\scrollarea.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <ClInclude Include="drawers\selectiondrawer.h">
+    <ClInclude Include="..\qt_win_snail\candle\drawers\selectiondrawer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="drawers\shaderdrawable.h">
+    <ClInclude Include="..\qt_win_snail\candle\drawers\shaderdrawable.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <QtMoc Include="widgets\slider.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\slider.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <QtMoc Include="widgets\sliderbox.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\sliderbox.h">
       <Filter>Header Files</Filter>
     </QtMoc>
-    <ClInclude Include="widgets\styledtoolbutton.h">
+    <ClInclude Include="..\qt_win_snail\candle\widgets\styledtoolbutton.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="drawers\tooldrawer.h">
+    <ClInclude Include="..\qt_win_snail\candle\drawers\tooldrawer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="utils\util.h">
+    <ClInclude Include="..\qt_win_snail\candle\utils\util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <QtMoc Include="widgets\widget.h">
+    <QtMoc Include="..\qt_win_snail\candle\widgets\widget.h">
       <Filter>Header Files</Filter>
     </QtMoc>
   </ItemGroup>
   <ItemGroup>
-    <QtUic Include="frmabout.ui">
+    <QtUic Include="..\qt_win_snail\candle\frmabout.ui">
       <Filter>Form Files</Filter>
     </QtUic>
-    <QtUic Include="frmmain.ui">
+    <QtUic Include="..\qt_win_snail\candle\candlemain.ui">
       <Filter>Form Files</Filter>
     </QtUic>
-    <QtUic Include="frmsettings.ui">
+    <QtUic Include="..\qt_win_snail\candle\frmsettings.ui">
       <Filter>Form Files</Filter>
     </QtUic>
-    <QtUic Include="widgets\sliderbox.ui">
+    <QtUic Include="..\qt_win_snail\candle\widgets\sliderbox.ui">
       <Filter>Form Files</Filter>
     </QtUic>
   </ItemGroup>
   <ItemGroup>
-    <None Include="images\1401561986_chevron-left.png">
+    <None Include="..\qt_win_snail\candle\images\1401561986_chevron-left.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\1401562173_chevron-down.png">
+    <None Include="..\qt_win_snail\candle\images\1401562173_chevron-down.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\1401562173_chevron-right.png">
+    <None Include="..\qt_win_snail\candle\images\1401562173_chevron-right.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\1401562173_chevron-up.png">
+    <None Include="..\qt_win_snail\candle\images\1401562173_chevron-up.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\1401562699_icon-arrow-down-b.png">
+    <None Include="..\qt_win_snail\candle\images\1401562699_icon-arrow-down-b.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\1401562699_icon-arrow-up-b.png">
+    <None Include="..\qt_win_snail\candle\images\1401562699_icon-arrow-up-b.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\axis_return.png">
+    <None Include="..\qt_win_snail\candle\images\axis_return.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\axis_zero.png">
+    <None Include="..\qt_win_snail\candle\images\axis_zero.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\brake.png">
+    <None Include="..\qt_win_snail\candle\images\brake.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\candle_256.png">
+    <None Include="..\qt_win_snail\candle\images\candle_256.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\collapse.png">
+    <None Include="..\qt_win_snail\candle\images\collapse.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\collapse_disabled.png">
+    <None Include="..\qt_win_snail\candle\images\collapse_disabled.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\cube.png">
+    <None Include="..\qt_win_snail\candle\images\cube.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\cubeFront.png">
+    <None Include="..\qt_win_snail\candle\images\cubeFront.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\cubeLeft.png">
+    <None Include="..\qt_win_snail\candle\images\cubeLeft.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\cubeTop.png">
+    <None Include="..\qt_win_snail\candle\images\cubeTop.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\cutter.png">
+    <None Include="..\qt_win_snail\candle\images\cutter.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\erase_1.png">
+    <None Include="..\qt_win_snail\candle\images\erase_1.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\expand.png">
+    <None Include="..\qt_win_snail\candle\images\expand.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\expand_disabled.png">
+    <None Include="..\qt_win_snail\candle\images\expand_disabled.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\fit_1.png">
+    <None Include="..\qt_win_snail\candle\images\fit_1.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="shaders\fshader.glsl">
+    <None Include="..\qt_win_snail\candle\shaders\fshader.glsl">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\guard.png">
+    <None Include="..\qt_win_snail\candle\images\guard.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\handle2s.png">
+    <None Include="..\qt_win_snail\candle\images\handle2s.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\handle2s1.png">
+    <None Include="..\qt_win_snail\candle\images\handle2s1.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\handle2sh.png">
+    <None Include="..\qt_win_snail\candle\images\handle2sh.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\handle_horizontal.png">
+    <None Include="..\qt_win_snail\candle\images\handle_horizontal.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\handle_small.png">
+    <None Include="..\qt_win_snail\candle\images\handle_small.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\handle_vertical.png">
+    <None Include="..\qt_win_snail\candle\images\handle_vertical.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\home.png">
+    <None Include="..\qt_win_snail\candle\images\home.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\home.svg">
+    <None Include="..\qt_win_snail\candle\images\home.svg">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\icon3png.png">
+    <None Include="..\qt_win_snail\candle\images\icon3png.png">
       <Filter>Resource Files</Filter>
     </None>
-    <QtRcc Include="images.qrc">
+    <QtRcc Include="..\qt_win_snail\candle\images.qrc">
       <Filter>Resource Files</Filter>
     </QtRcc>
-    <None Include="images\num1.png">
+    <None Include="..\qt_win_snail\candle\images\num1.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\num2.png">
+    <None Include="..\qt_win_snail\candle\images\num2.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\num3.png">
+    <None Include="..\qt_win_snail\candle\images\num3.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\num4.png">
+    <None Include="..\qt_win_snail\candle\images\num4.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\origin.png">
+    <None Include="..\qt_win_snail\candle\images\origin.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\pause.png">
+    <None Include="..\qt_win_snail\candle\images\pause.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\play.png">
+    <None Include="..\qt_win_snail\candle\images\play.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\restart.png">
+    <None Include="..\qt_win_snail\candle\images\restart.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\run.png">
+    <None Include="..\qt_win_snail\candle\images\run.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\safe_z.png">
+    <None Include="..\qt_win_snail\candle\images\safe_z.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\search_for_home2.png">
+    <None Include="..\qt_win_snail\candle\images\search_for_home2.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\search_for_z.png">
+    <None Include="..\qt_win_snail\candle\images\search_for_z.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\send_1.png">
+    <None Include="..\qt_win_snail\candle\images\send_1.png">
       <Filter>Resource Files</Filter>
     </None>
-    <QtRcc Include="shaders.qrc">
+    <QtRcc Include="..\qt_win_snail\candle\shaders.qrc">
       <Filter>Resource Files</Filter>
     </QtRcc>
-    <None Include="images\shadow.png">
+    <None Include="..\qt_win_snail\candle\images\shadow.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\small_arrow.png">
+    <None Include="..\qt_win_snail\candle\images\small_arrow.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\stop.png">
+    <None Include="..\qt_win_snail\candle\images\stop.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\unlock.png">
+    <None Include="..\qt_win_snail\candle\images\unlock.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="shaders\vshader.glsl">
+    <None Include="..\qt_win_snail\candle\shaders\vshader.glsl">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="images\zero_z.png">
+    <None Include="..\qt_win_snail\candle\images\zero_z.png">
       <Filter>Resource Files</Filter>
     </None>
   </ItemGroup>

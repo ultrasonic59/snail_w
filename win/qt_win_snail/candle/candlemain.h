@@ -1,7 +1,7 @@
 // This file is a part of "Candle" application.
 // Copyright 2015-2016 Hayrullin Denis Ravilevich
-#ifndef FRMMAIN_H
-#define FRMMAIN_H
+#ifndef CANDLEMAIN_H
+#define CANDLEMAIN_H
 
 #include <QMainWindow>
 #include <QtSerialPort/QSerialPort>
@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QList>
 #include <QTime>
+#include <QElapsedTimer>
 #include <QMenu>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -72,7 +73,7 @@
 
 namespace Ui
 {
-    class frmMain;
+    class CandleMain;
 }
 
 class QLabel;
@@ -109,6 +110,8 @@ typedef enum
 } Protocol_e;
 
 
+class CcmdSender;
+
 class CancelException : public std::exception
 {
 public:
@@ -119,13 +122,20 @@ public:
 };
 
 
-class frmMain : public QMainWindow
+class CandleMain : public QMainWindow
 {
     Q_OBJECT
 
 public:
-    explicit frmMain(QWidget *parent = 0);
-    ~frmMain();
+    explicit CandleMain(QWidget *parent = 0);
+    ~CandleMain();
+    CcmdSender* p_cmd_sender;
+    void pollStatus();
+    bool stateQueryActive() const;
+    int stateQueryIntervalMs() const;
+    void startStateQuery();
+    void stopStateQuery();
+    void setStateQueryInterval(int ms);
     
 private slots:
     void updateHeightMapInterpolationDrawer(bool reset = false);
@@ -273,7 +283,10 @@ private:
     void ProcessGRBL_ETH(QString data);
     void applyStatusPosition(const QString &data);
     void applyLimitSwitches(const QString &data);
+    void setLimitSwitchesUnknown();
     QLabel *m_limSw[6];
+    QElapsedTimer m_limitStatusAge;
+    bool m_limitStatusValid;
 
     double toolZPosition();
 
@@ -319,7 +332,7 @@ private:
     void updateJogTitle();
 
 
-    Ui::frmMain *ui;
+    Ui::CandleMain *ui;
     GcodeViewParse m_viewParser;
     GcodeViewParse m_probeParser;
 
@@ -362,6 +375,8 @@ private:
 
     QTimer m_timerSpindleUpdate;
     QTimer m_timerStateQuery;
+    bool m_stateQueryActive;
+    int m_stateQueryIntervalMs;
     QBasicTimer m_timerToolAnimation;
 
     QTimer m_timerRead;
@@ -409,6 +424,7 @@ private:
 
     bool m_reseting;
     bool m_resetCompleted;
+    bool m_logConnect;
     bool m_aborting;
     bool m_statusReceived;
 
@@ -453,4 +469,4 @@ private:
 };
 
 
-#endif // FRMMAIN_H
+#endif // CANDLEMAIN_H

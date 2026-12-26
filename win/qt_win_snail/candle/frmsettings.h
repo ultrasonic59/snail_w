@@ -159,6 +159,8 @@ private:
     QList<QColor> m_storedColors;
 
     QIntValidator m_intValidator;
+    int m_heightmapProbingFeed;
+    QString m_userCommands[4];
 };
 
 #endif // FRMSETTINGS_H

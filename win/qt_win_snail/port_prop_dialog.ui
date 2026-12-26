@@ -41,6 +41,88 @@
     </rect>
    </property>
   </widget>
+  <widget class="QLabel" name="label_protocol">
+   <property name="geometry">
+    <rect>
+     <x>10</x>
+     <y>12</y>
+     <width>80</width>
+     <height>24</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>Protocol:</string>
+   </property>
+  </widget>
+  <widget class="QComboBox" name="comboBox_protocol">
+   <property name="geometry">
+    <rect>
+     <x>100</x>
+     <y>10</y>
+     <width>200</width>
+     <height>28</height>
+    </rect>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_interface">
+   <property name="geometry">
+    <rect>
+     <x>10</x>
+     <y>48</y>
+     <width>80</width>
+     <height>24</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>Interface:</string>
+   </property>
+  </widget>
+  <widget class="QComboBox" name="comboBox_interface">
+   <property name="geometry">
+    <rect>
+     <x>100</x>
+     <y>46</y>
+     <width>160</width>
+     <height>28</height>
+    </rect>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="pushButton_reload">
+   <property name="geometry">
+    <rect>
+     <x>268</x>
+     <y>46</y>
+     <width>32</width>
+     <height>28</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>R</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_baud">
+   <property name="geometry">
+    <rect>
+     <x>10</x>
+     <y>84</y>
+     <width>80</width>
+     <height>24</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>Baud</string>
+   </property>
+  </widget>
+  <widget class="QComboBox" name="comboBox_baud">
+   <property name="geometry">
+    <rect>
+     <x>100</x>
+     <y>82</y>
+     <width>200</width>
+     <height>28</height>
+    </rect>
+   </property>
+  </widget>
   <widget class="QPushButton" name="pushButton_apply">
    <property name="geometry">
     <rect>

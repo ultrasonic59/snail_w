@@ -2,6 +2,7 @@
 #define PORT_PROP_DIALOG_H
 
 #include <QDialog>
+#include <QStringList>
 #include "ui_port_prop_dialog.h"
 #include <QtSerialPort/QSerialPort>
 
@@ -18,6 +19,14 @@ public:
 
 	void GetProperties(QString &PortName);
 	void SetProperties(QString PortName);
+	void SetCandleMode(bool on);
+	void SetCandleLists(const QStringList &protocols, const QStringList &interfaces, const QStringList &bauds);
+	void SetCandleValues(const QString &protocol, const QString &interfaceName, const QString &baud);
+	void GetCandleValues(QString &protocol, QString &interfaceName, QString &baud);
+
+private:
+	void ReloadCandlePorts();
+	void UpdateCandleBaudState();
 };
 
 #endif // PORT_PROP_DIALOG_H

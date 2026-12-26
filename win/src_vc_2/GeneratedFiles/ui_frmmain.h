@@ -22,7 +22,6 @@
 #include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QHeaderView>
-#include <QtWidgets/QLCDNumber>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMainWindow>
@@ -161,9 +160,9 @@ public:
     QHBoxLayout *horizontalLayout_9;
     QLabel *label;
     QHBoxLayout *horizontalLayout_8;
-    QLCDNumber *txtWPosX;
-    QLCDNumber *txtWPosY;
-    QLCDNumber *txtWPosZ;
+    QLineEdit *txtWPosX;
+    QLineEdit *txtWPosY;
+    QLineEdit *txtWPosZ;
     QVBoxLayout *verticalLayout_5;
     QHBoxLayout *horizontalLayout_10;
     QLabel *label_2;
@@ -1107,39 +1106,30 @@ public:
         horizontalLayout_8 = new QHBoxLayout();
         horizontalLayout_8->setSpacing(8);
         horizontalLayout_8->setObjectName(QString::fromUtf8("horizontalLayout_8"));
-        txtWPosX = new QLCDNumber(grpState);
+        txtWPosX = new QLineEdit(grpState);
         txtWPosX->setObjectName(QString::fromUtf8("txtWPosX"));
-        txtWPosX->setMinimumSize(QSize(116, 40));
+        txtWPosX->setMinimumSize(QSize(0, 30));
         txtWPosX->setFont(font);
-        txtWPosX->setAutoFillBackground(false);
-        txtWPosX->setFrameShape(QFrame::Box);
-        txtWPosX->setFrameShadow(QFrame::Sunken);
-        txtWPosX->setLineWidth(1);
-        txtWPosX->setSmallDecimalPoint(true);
-        txtWPosX->setDigitCount(7);
-        txtWPosX->setSegmentStyle(QLCDNumber::Flat);
+        txtWPosX->setAlignment(Qt::AlignCenter);
+        txtWPosX->setReadOnly(true);
 
         horizontalLayout_8->addWidget(txtWPosX);
 
-        txtWPosY = new QLCDNumber(grpState);
+        txtWPosY = new QLineEdit(grpState);
         txtWPosY->setObjectName(QString::fromUtf8("txtWPosY"));
-        txtWPosY->setMinimumSize(QSize(116, 40));
+        txtWPosY->setMinimumSize(QSize(0, 30));
         txtWPosY->setFont(font);
-        txtWPosY->setFrameShadow(QFrame::Sunken);
-        txtWPosY->setSmallDecimalPoint(true);
-        txtWPosY->setDigitCount(7);
-        txtWPosY->setSegmentStyle(QLCDNumber::Flat);
+        txtWPosY->setAlignment(Qt::AlignCenter);
+        txtWPosY->setReadOnly(true);
 
         horizontalLayout_8->addWidget(txtWPosY);
 
-        txtWPosZ = new QLCDNumber(grpState);
+        txtWPosZ = new QLineEdit(grpState);
         txtWPosZ->setObjectName(QString::fromUtf8("txtWPosZ"));
-        txtWPosZ->setMinimumSize(QSize(116, 40));
+        txtWPosZ->setMinimumSize(QSize(0, 30));
         txtWPosZ->setFont(font);
-        txtWPosZ->setFrameShadow(QFrame::Sunken);
-        txtWPosZ->setSmallDecimalPoint(true);
-        txtWPosZ->setDigitCount(7);
-        txtWPosZ->setSegmentStyle(QLCDNumber::Flat);
+        txtWPosZ->setAlignment(Qt::AlignCenter);
+        txtWPosZ->setReadOnly(true);
 
         horizontalLayout_8->addWidget(txtWPosZ);
 
@@ -2044,6 +2034,18 @@ public:
         cmdFileOpen->setText(QCoreApplication::translate("frmMain", "Open", nullptr));
         grpState->setTitle(QCoreApplication::translate("frmMain", "State", nullptr));
         label->setText(QCoreApplication::translate("frmMain", "Work Coordinates:", nullptr));
+#if QT_CONFIG(tooltip)
+        txtWPosX->setToolTip(QCoreApplication::translate("frmMain", "X", nullptr));
+#endif // QT_CONFIG(tooltip)
+        txtWPosX->setText(QCoreApplication::translate("frmMain", "0", nullptr));
+#if QT_CONFIG(tooltip)
+        txtWPosY->setToolTip(QCoreApplication::translate("frmMain", "Y", nullptr));
+#endif // QT_CONFIG(tooltip)
+        txtWPosY->setText(QCoreApplication::translate("frmMain", "0", nullptr));
+#if QT_CONFIG(tooltip)
+        txtWPosZ->setToolTip(QCoreApplication::translate("frmMain", "Z", nullptr));
+#endif // QT_CONFIG(tooltip)
+        txtWPosZ->setText(QCoreApplication::translate("frmMain", "0", nullptr));
         label_2->setText(QCoreApplication::translate("frmMain", "Machine Coordinates:", nullptr));
 #if QT_CONFIG(tooltip)
         txtMPosX->setToolTip(QCoreApplication::translate("frmMain", "X", nullptr));

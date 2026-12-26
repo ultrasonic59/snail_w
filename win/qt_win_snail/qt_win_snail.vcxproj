@@ -66,8 +66,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>..\common;C:\opencv\include;$(ProjectDir)\hidapi;$(ProjectDir)\dial_debug;$(ProjectDir)\utils;$(ProjectDir)\items;$(ProjectDir)\widgets;$(ProjectDir)\camera;$(ProjectDir)\can;$(ProjectDir)\plotters;$(ProjectDir)\dial_lib;$(ProjectDir);..\src_vc_2;..\src_vc_2\drawers;..\src_vc_2\parser;..\src_vc_2\tables;..\src_vc_2\utils;..\src_vc_2\widgets;..\src_vc_2\interface;..\src_vc_2\GrIP;..\src_vc_2\protocol;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>OPENCV_VIDEOCAPTURE_DEBUG=1;_CRT_SECURE_NO_WARNINGS;APP_VERSION=\"1.0.0\";sNan=65536;_USE_MATH_DEFINES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\common;C:\opencv\include;$(ProjectDir)\hidapi;$(ProjectDir)\dial_debug;$(ProjectDir)\utils;$(ProjectDir)\items;$(ProjectDir)\widgets;$(ProjectDir)\camera;$(ProjectDir)\can;$(ProjectDir)\plotters;$(ProjectDir)\dial_lib;$(ProjectDir);candle;candle\drawers;candle\parser;candle\tables;candle\utils;candle\widgets;candle\interface;candle\GrIP;candle\protocol;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>QT_WIN_SNAIL;OPENCV_VIDEOCAPTURE_DEBUG=1;_CRT_SECURE_NO_WARNINGS;APP_VERSION=\"1.0.0\";sNan=65536;_USE_MATH_DEFINES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -160,51 +160,50 @@
     <ClCompile Include="win_snail.cpp" />
     <ClCompile Include="main.cpp" />
     <ResourceCompile Include="qt_win_snail.rc" />
-    <ClCompile Include="..\src_vc_2\GrIP\CRC.c" />
-    <ClCompile Include="..\src_vc_2\GrIP\GrIP.cpp" />
-    <ClCompile Include="..\src_vc_2\interface\SerialInterface.cpp" />
-    <ClCompile Include="..\src_vc_2\parser\arcproperties.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\colorpicker.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\combobox.cpp" />
-    <ClCompile Include="..\src_vc_2\frmabout.cpp" />
-    <ClCompile Include="..\src_vc_2\frmmain.cpp" />
-    <ClCompile Include="..\src_vc_2\frmmain_event.cpp" />
-    <ClCompile Include="..\src_vc_2\frmmain_heightmap.cpp" />
-    <ClCompile Include="..\src_vc_2\frmmain_jogcontrol.cpp" />
-    <ClCompile Include="..\src_vc_2\frmmain_processresponse.cpp" />
-    <ClCompile Include="..\src_vc_2\frmmain_settings.cpp" />
-    <ClCompile Include="..\src_vc_2\frmmain_util.cpp" />
-    <ClCompile Include="..\src_vc_2\frmsettings.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\gcodedrawer.cpp" />
-    <ClCompile Include="..\src_vc_2\parser\gcodeparser.cpp" />
-    <ClCompile Include="..\src_vc_2\parser\gcodepreprocessorutils.cpp" />
-    <ClCompile Include="..\src_vc_2\tables\gcodetablemodel.cpp" />
-    <ClCompile Include="..\src_vc_2\parser\gcodeviewparse.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\glwidget.cpp" />
-    <ClCompile Include="..\src_vc_2\protocol\grbl1_1.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\groupbox.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\heightmapborderdrawer.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\heightmapgriddrawer.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\heightmapinterpolationdrawer.cpp" />
-    <ClCompile Include="..\src_vc_2\tables\heightmaptablemodel.cpp" />
-    <ClCompile Include="..\src_vc_2\parser\linesegment.cpp" />
-    <ClCompile Include="..\src_vc_2\nantmpprovider.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\origindrawer.cpp" />
-    <ClCompile Include="..\src_vc_2\parser\pointsegment.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\scrollarea.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\selectiondrawer.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\shaderdrawable.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\slider.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\sliderbox.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\styledtoolbutton.cpp" />
-    <ClCompile Include="..\src_vc_2\drawers\tooldrawer.cpp" />
-    <ClCompile Include="..\src_vc_2\widgets\widget.cpp" />
-    <QtRcc Include="..\src_vc_2\images.qrc" />
-    <QtRcc Include="..\src_vc_2\shaders.qrc" />
-    <QtUic Include="..\src_vc_2\frmabout.ui" />
-    <QtUic Include="..\src_vc_2\frmmain.ui" />
-    <QtUic Include="..\src_vc_2\frmsettings.ui" />
-    <QtUic Include="..\src_vc_2\widgets\sliderbox.ui" />
+    <ClCompile Include="candle\GrIP\CRC.c" />
+    <ClCompile Include="candle\GrIP\GrIP.cpp" />
+    <ClCompile Include="candle\parser\arcproperties.cpp" />
+    <ClCompile Include="candle\widgets\colorpicker.cpp" />
+    <ClCompile Include="candle\widgets\combobox.cpp" />
+    <ClCompile Include="candle\frmabout.cpp" />
+    <ClCompile Include="candle\candlemain.cpp" />
+    <ClCompile Include="candle\candlemain_event.cpp" />
+    <ClCompile Include="candle\candlemain_heightmap.cpp" />
+    <ClCompile Include="candle\candlemain_jogcontrol.cpp" />
+    <ClCompile Include="candle\candlemain_processresponse.cpp" />
+    <ClCompile Include="candle\candlemain_settings.cpp" />
+    <ClCompile Include="candle\candlemain_util.cpp" />
+    <ClCompile Include="candle\frmsettings.cpp" />
+    <ClCompile Include="candle\drawers\gcodedrawer.cpp" />
+    <ClCompile Include="candle\parser\gcodeparser.cpp" />
+    <ClCompile Include="candle\parser\gcodepreprocessorutils.cpp" />
+    <ClCompile Include="candle\tables\gcodetablemodel.cpp" />
+    <ClCompile Include="candle\parser\gcodeviewparse.cpp" />
+    <ClCompile Include="candle\widgets\glwidget.cpp" />
+    <ClCompile Include="candle\protocol\grbl1_1.cpp" />
+    <ClCompile Include="candle\widgets\groupbox.cpp" />
+    <ClCompile Include="candle\drawers\heightmapborderdrawer.cpp" />
+    <ClCompile Include="candle\drawers\heightmapgriddrawer.cpp" />
+    <ClCompile Include="candle\drawers\heightmapinterpolationdrawer.cpp" />
+    <ClCompile Include="candle\tables\heightmaptablemodel.cpp" />
+    <ClCompile Include="candle\parser\linesegment.cpp" />
+    <ClCompile Include="candle\nantmpprovider.cpp" />
+    <ClCompile Include="candle\drawers\origindrawer.cpp" />
+    <ClCompile Include="candle\parser\pointsegment.cpp" />
+    <ClCompile Include="candle\widgets\scrollarea.cpp" />
+    <ClCompile Include="candle\drawers\selectiondrawer.cpp" />
+    <ClCompile Include="candle\drawers\shaderdrawable.cpp" />
+    <ClCompile Include="candle\widgets\slider.cpp" />
+    <ClCompile Include="candle\widgets\sliderbox.cpp" />
+    <ClCompile Include="candle\widgets\styledtoolbutton.cpp" />
+    <ClCompile Include="candle\drawers\tooldrawer.cpp" />
+    <ClCompile Include="candle\widgets\widget.cpp" />
+    <QtRcc Include="candle\images.qrc" />
+    <QtRcc Include="candle\shaders.qrc" />
+    <QtUic Include="candle\frmabout.ui" />
+    <QtUic Include="candle\candlemain.ui" />
+    <QtUic Include="candle\frmsettings.ui" />
+    <QtUic Include="candle\widgets\sliderbox.ui" />
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="dial_debug\dial_debug.h" />
@@ -241,23 +240,23 @@
     <QtMoc Include="widgets\plotterwidget.h" />
     <QtMoc Include="widgets\param_ed.h" />
     <ClInclude Include="widgets\QPushButtonColored.h" />
-    <QtMoc Include="..\src_vc_2\widgets\colorpicker.h" />
-    <QtMoc Include="..\src_vc_2\widgets\combobox.h" />
-    <QtMoc Include="..\src_vc_2\frmabout.h" />
-    <QtMoc Include="..\src_vc_2\frmmain.h" />
-    <QtMoc Include="..\src_vc_2\frmsettings.h" />
-    <QtMoc Include="..\src_vc_2\drawers\gcodedrawer.h" />
-    <QtMoc Include="..\src_vc_2\parser\gcodeparser.h" />
-    <QtMoc Include="..\src_vc_2\parser\gcodepreprocessorutils.h" />
-    <QtMoc Include="..\src_vc_2\tables\gcodetablemodel.h" />
-    <QtMoc Include="..\src_vc_2\parser\gcodeviewparse.h" />
-    <QtMoc Include="..\src_vc_2\widgets\glwidget.h" />
-    <QtMoc Include="..\src_vc_2\widgets\groupbox.h" />
-    <QtMoc Include="..\src_vc_2\tables\heightmaptablemodel.h" />
-    <QtMoc Include="..\src_vc_2\widgets\scrollarea.h" />
-    <QtMoc Include="..\src_vc_2\widgets\slider.h" />
-    <QtMoc Include="..\src_vc_2\widgets\sliderbox.h" />
-    <QtMoc Include="..\src_vc_2\widgets\widget.h" />
+    <QtMoc Include="candle\widgets\colorpicker.h" />
+    <QtMoc Include="candle\widgets\combobox.h" />
+    <QtMoc Include="candle\frmabout.h" />
+    <QtMoc Include="candle\candlemain.h" />
+    <QtMoc Include="candle\frmsettings.h" />
+    <QtMoc Include="candle\drawers\gcodedrawer.h" />
+    <QtMoc Include="candle\parser\gcodeparser.h" />
+    <QtMoc Include="candle\parser\gcodepreprocessorutils.h" />
+    <QtMoc Include="candle\tables\gcodetablemodel.h" />
+    <QtMoc Include="candle\parser\gcodeviewparse.h" />
+    <QtMoc Include="candle\widgets\glwidget.h" />
+    <QtMoc Include="candle\widgets\groupbox.h" />
+    <QtMoc Include="candle\tables\heightmaptablemodel.h" />
+    <QtMoc Include="candle\widgets\scrollarea.h" />
+    <QtMoc Include="candle\widgets\slider.h" />
+    <QtMoc Include="candle\widgets\sliderbox.h" />
+    <QtMoc Include="candle\widgets\widget.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="icons\arrow-left-down.png" />

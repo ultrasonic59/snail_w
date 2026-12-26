@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>frmMain</class>
- <widget class="QMainWindow" name="frmMain">
+ <class>CandleMain</class>
+ <widget class="QMainWindow" name="CandleMain">
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -1511,11 +1511,11 @@ padding-right: 8;</string>
                 <number>8</number>
                </property>
                <item>
-                <widget class="QLCDNumber" name="txtWPosX">
+                <widget class="QLineEdit" name="txtWPosX">
                  <property name="minimumSize">
                   <size>
-                   <width>116</width>
-                   <height>40</height>
+                   <width>0</width>
+                   <height>30</height>
                   </size>
                  </property>
                  <property name="font">
@@ -1524,35 +1524,26 @@ padding-right: 8;</string>
                    <bold>true</bold>
                   </font>
                  </property>
-                 <property name="autoFillBackground">
-                  <bool>false</bool>
+                 <property name="toolTip">
+                  <string>X</string>
                  </property>
-                 <property name="frameShape">
-                  <enum>QFrame::Box</enum>
+                 <property name="text">
+                  <string>0</string>
                  </property>
-                 <property name="frameShadow">
-                  <enum>QFrame::Sunken</enum>
+                 <property name="alignment">
+                  <set>Qt::AlignCenter</set>
                  </property>
-                 <property name="lineWidth">
-                  <number>1</number>
-                 </property>
-                 <property name="smallDecimalPoint">
+                 <property name="readOnly">
                   <bool>true</bool>
-                 </property>
-                 <property name="digitCount">
-                  <number>7</number>
-                 </property>
-                 <property name="segmentStyle">
-                  <enum>QLCDNumber::Flat</enum>
                  </property>
                 </widget>
                </item>
                <item>
-                <widget class="QLCDNumber" name="txtWPosY">
+                <widget class="QLineEdit" name="txtWPosY">
                  <property name="minimumSize">
                   <size>
-                   <width>116</width>
-                   <height>40</height>
+                   <width>0</width>
+                   <height>30</height>
                   </size>
                  </property>
                  <property name="font">
@@ -1561,26 +1552,26 @@ padding-right: 8;</string>
                    <bold>true</bold>
                   </font>
                  </property>
-                 <property name="frameShadow">
-                  <enum>QFrame::Sunken</enum>
+                 <property name="toolTip">
+                  <string>Y</string>
                  </property>
-                 <property name="smallDecimalPoint">
+                 <property name="text">
+                  <string>0</string>
+                 </property>
+                 <property name="alignment">
+                  <set>Qt::AlignCenter</set>
+                 </property>
+                 <property name="readOnly">
                   <bool>true</bool>
-                 </property>
-                 <property name="digitCount">
-                  <number>7</number>
-                 </property>
-                 <property name="segmentStyle">
-                  <enum>QLCDNumber::Flat</enum>
                  </property>
                 </widget>
                </item>
                <item>
-                <widget class="QLCDNumber" name="txtWPosZ">
+                <widget class="QLineEdit" name="txtWPosZ">
                  <property name="minimumSize">
                   <size>
-                   <width>116</width>
-                   <height>40</height>
+                   <width>0</width>
+                   <height>30</height>
                   </size>
                  </property>
                  <property name="font">
@@ -1589,17 +1580,17 @@ padding-right: 8;</string>
                    <bold>true</bold>
                   </font>
                  </property>
-                 <property name="frameShadow">
-                  <enum>QFrame::Sunken</enum>
+                 <property name="toolTip">
+                  <string>Z</string>
                  </property>
-                 <property name="smallDecimalPoint">
+                 <property name="text">
+                  <string>0</string>
+                 </property>
+                 <property name="alignment">
+                  <set>Qt::AlignCenter</set>
+                 </property>
+                 <property name="readOnly">
                   <bool>true</bool>
-                 </property>
-                 <property name="digitCount">
-                  <number>7</number>
-                 </property>
-                 <property name="segmentStyle">
-                  <enum>QLCDNumber::Flat</enum>
                  </property>
                 </widget>
                </item>

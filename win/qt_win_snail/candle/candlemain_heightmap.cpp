@@ -18,13 +18,13 @@
 */
 #include <QFileDialog>
 
-#include "frmmain.h"
-#include "ui_frmmain.h"
+#include "candlemain.h"
+#include "ui_candlemain.h"
 
 #include <QElapsedTimer>
 
 
-void frmMain::resetHeightmap()
+void CandleMain::resetHeightmap()
 {
     delete m_heightMapInterpolationDrawer.data();
     m_heightMapInterpolationDrawer.setData(NULL);
@@ -38,7 +38,7 @@ void frmMain::resetHeightmap()
 }
 
 
-void frmMain::addRecentHeightmap(QString fileName)
+void CandleMain::addRecentHeightmap(QString fileName)
 {
     m_recentHeightmaps.removeAll(fileName);
     m_recentHeightmaps.append(fileName);
@@ -48,12 +48,12 @@ void frmMain::addRecentHeightmap(QString fileName)
     }
 }
 
-void frmMain::on_grpHeightMap_toggled(bool arg1)
+void CandleMain::on_grpHeightMap_toggled(bool arg1)
 {
     ui->widgetHeightMap->setVisible(arg1);
 }
 
-QRectF frmMain::borderRectFromTextboxes()
+QRectF CandleMain::borderRectFromTextboxes()
 {
     QRectF rect;
 
@@ -65,7 +65,7 @@ QRectF frmMain::borderRectFromTextboxes()
     return rect;
 }
 
-QRectF frmMain::borderRectFromExtremes()
+QRectF CandleMain::borderRectFromExtremes()
 {
     QRectF rect;
 
@@ -77,7 +77,7 @@ QRectF frmMain::borderRectFromExtremes()
     return rect;
 }
 
-void frmMain::updateHeightMapBorderDrawer()
+void CandleMain::updateHeightMapBorderDrawer()
 {
     if (m_settingsLoading)
         return;
@@ -87,7 +87,7 @@ void frmMain::updateHeightMapBorderDrawer()
     m_heightMapBorderDrawer.setBorderRect(borderRectFromTextboxes());
 }
 
-void frmMain::updateHeightMapGrid(double arg1)
+void CandleMain::updateHeightMapGrid(double arg1)
 {
     if (sender()->property("previousValue").toDouble() != arg1 && !updateHeightMapGrid())
         static_cast<QDoubleSpinBox*>(sender())->setValue(sender()->property("previousValue").toDouble());
@@ -95,7 +95,7 @@ void frmMain::updateHeightMapGrid(double arg1)
         sender()->setProperty("previousValue", arg1);
 }
 
-bool frmMain::updateHeightMapGrid()
+bool CandleMain::updateHeightMapGrid()
 {
     if (m_settingsLoading)
         return true;
@@ -180,7 +180,7 @@ bool frmMain::updateHeightMapGrid()
     return true;
 }
 
-void frmMain::updateHeightMapInterpolationDrawer(bool reset)
+void CandleMain::updateHeightMapInterpolationDrawer(bool reset)
 {
     if (m_settingsLoading)
         return;
@@ -230,65 +230,65 @@ void frmMain::updateHeightMapInterpolationDrawer(bool reset)
     m_programHeightmapModel.clear();
 }
 
-void frmMain::on_chkHeightMapBorderShow_toggled(bool checked)
+void CandleMain::on_chkHeightMapBorderShow_toggled(bool checked)
 {
     Q_UNUSED(checked)
 
     updateControlsState();
 }
 
-void frmMain::on_txtHeightMapBorderX_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapBorderX_valueChanged(double arg1)
 {
     updateHeightMapBorderDrawer();
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_txtHeightMapBorderWidth_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapBorderWidth_valueChanged(double arg1)
 {
     updateHeightMapBorderDrawer();
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_txtHeightMapBorderY_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapBorderY_valueChanged(double arg1)
 {
     updateHeightMapBorderDrawer();
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_txtHeightMapBorderHeight_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapBorderHeight_valueChanged(double arg1)
 {
     updateHeightMapBorderDrawer();
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_chkHeightMapGridShow_toggled(bool checked)
+void CandleMain::on_chkHeightMapGridShow_toggled(bool checked)
 {
     Q_UNUSED(checked)
 
     updateControlsState();
 }
 
-void frmMain::on_txtHeightMapGridX_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapGridX_valueChanged(double arg1)
 {
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_txtHeightMapGridY_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapGridY_valueChanged(double arg1)
 {
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_txtHeightMapGridZBottom_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapGridZBottom_valueChanged(double arg1)
 {
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_txtHeightMapGridZTop_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapGridZTop_valueChanged(double arg1)
 {
     updateHeightMapGrid(arg1);
 }
 
-void frmMain::on_cmdHeightMapMode_toggled(bool checked)
+void CandleMain::on_cmdHeightMapMode_toggled(bool checked)
 {
     // Update flag
     m_heightMapMode = checked;
@@ -353,7 +353,7 @@ void frmMain::on_cmdHeightMapMode_toggled(bool checked)
     updateControlsState();
 }
 
-bool frmMain::saveHeightMap(QString fileName)
+bool CandleMain::saveHeightMap(QString fileName)
 {
     QFile file(fileName);
     QDir dir;
@@ -393,7 +393,7 @@ bool frmMain::saveHeightMap(QString fileName)
     return true;
 }
 
-void frmMain::loadHeightMap(QString fileName)
+void CandleMain::loadHeightMap(QString fileName)
 {
     QFile file(fileName);
 
@@ -461,14 +461,14 @@ void frmMain::loadHeightMap(QString fileName)
     updateHeightMapInterpolationDrawer();
 }
 
-void frmMain::on_chkHeightMapInterpolationShow_toggled(bool checked)
+void CandleMain::on_chkHeightMapInterpolationShow_toggled(bool checked)
 {
     Q_UNUSED(checked)
 
     updateControlsState();
 }
 
-void frmMain::on_cmdHeightMapLoad_clicked()
+void CandleMain::on_cmdHeightMapLoad_clicked()
 {
     if (!saveChanges(true))
     {
@@ -496,21 +496,21 @@ void frmMain::on_cmdHeightMapLoad_clicked()
     }
 }
 
-void frmMain::on_txtHeightMapInterpolationStepX_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapInterpolationStepX_valueChanged(double arg1)
 {
     Q_UNUSED(arg1)
 
     updateHeightMapInterpolationDrawer();
 }
 
-void frmMain::on_txtHeightMapInterpolationStepY_valueChanged(double arg1)
+void CandleMain::on_txtHeightMapInterpolationStepY_valueChanged(double arg1)
 {
     Q_UNUSED(arg1)
 
     updateHeightMapInterpolationDrawer();
 }
 
-void frmMain::on_chkHeightMapUse_clicked(bool checked)
+void CandleMain::on_chkHeightMapUse_clicked(bool checked)
 {
     // Reset table view
     QByteArray headerState = ui->tblProgram->horizontalHeader()->saveState();
@@ -784,7 +784,7 @@ void frmMain::on_chkHeightMapUse_clicked(bool checked)
     ui->actFileSaveTransformedAs->setVisible(checked);
 }
 
-QList<LineSegment*> frmMain::subdivideSegment(LineSegment* segment)
+QList<LineSegment*> CandleMain::subdivideSegment(LineSegment* segment)
 {
     QList<LineSegment*> list;
 
@@ -838,13 +838,13 @@ QList<LineSegment*> frmMain::subdivideSegment(LineSegment* segment)
     return list;
 }
 
-void frmMain::on_cmdHeightMapCreate_clicked()
+void CandleMain::on_cmdHeightMapCreate_clicked()
 {
     ui->cmdHeightMapMode->setChecked(true);
     on_actFileNew_triggered();
 }
 
-void frmMain::on_cmdHeightMapBorderAuto_clicked()
+void CandleMain::on_cmdHeightMapBorderAuto_clicked()
 {
     QRectF rect = borderRectFromExtremes();
 

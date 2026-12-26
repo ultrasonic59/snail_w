@@ -33,12 +33,12 @@
 #include <QtSerialPort/QSerialPortInfo>
 #include <QThread>
 
-#include "frmmain.h"
-#include "ui_frmmain.h"
+#include "candlemain.h"
+#include "ui_candlemain.h"
 
 
 
-QString frmMain::GetErrorMsg(int err_code)
+QString CandleMain::GetErrorMsg(int err_code)
 {
     switch (err_code)
     {
@@ -214,7 +214,7 @@ QString frmMain::GetErrorMsg(int err_code)
     return tr("Unknown");
 }
 
-void frmMain::resizeTableHeightMapSections()
+void CandleMain::resizeTableHeightMapSections()
 {
     if (ui->tblHeightMap->horizontalHeader()->defaultSectionSize() * ui->tblHeightMap->horizontalHeader()->count() < ui->glwVisualizer->width())
         ui->tblHeightMap->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
@@ -224,7 +224,7 @@ void frmMain::resizeTableHeightMapSections()
     }
 }
 
-void frmMain::resizeCheckBoxes()
+void CandleMain::resizeCheckBoxes()
 {
     static int widthCheckMode = ui->chkTestMode->sizeHint().width();
     static int widthAutoScroll = ui->chkAutoScroll->sizeHint().width();
@@ -266,12 +266,12 @@ void frmMain::resizeCheckBoxes()
     this->repaint();
 }
 
-void frmMain::on_actFileExit_triggered()
+void CandleMain::on_actFileExit_triggered()
 {
     close();
 }
 
-void frmMain::on_cmdFileOpen_clicked()
+void CandleMain::on_cmdFileOpen_clicked()
 {
     if (!m_heightMapMode)
     {
@@ -313,7 +313,7 @@ void frmMain::on_cmdFileOpen_clicked()
     }
 }
 
-void frmMain::loadFile(QList<QString> data)
+void CandleMain::loadFile(QList<QString> data)
 {
  ///   QTime time;
     QElapsedTimer time;
@@ -440,7 +440,7 @@ void frmMain::loadFile(QList<QString> data)
     updateControlsState();
 }
 
-void frmMain::loadFile(QString fileName)
+void CandleMain::loadFile(QString fileName)
 {
     QFile file(fileName);
 
@@ -467,7 +467,7 @@ void frmMain::loadFile(QString fileName)
     loadFile(data);
 }
 
-QTime frmMain::updateProgramEstimatedTime(QList<LineSegment*> lines)
+QTime CandleMain::updateProgramEstimatedTime(QList<LineSegment*> lines)
 {
     double time = 0;
 
@@ -496,7 +496,7 @@ QTime frmMain::updateProgramEstimatedTime(QList<LineSegment*> lines)
     return t;
 }
 
-void frmMain::onTableCellChanged(QModelIndex i1, QModelIndex i2)
+void CandleMain::onTableCellChanged(QModelIndex i1, QModelIndex i2)
 {
     Q_UNUSED(i2)
 
@@ -539,7 +539,7 @@ void frmMain::onTableCellChanged(QModelIndex i1, QModelIndex i2)
     }
 }
 
-void frmMain::onTableCurrentChanged(QModelIndex idx1, QModelIndex idx2)
+void CandleMain::onTableCurrentChanged(QModelIndex idx1, QModelIndex idx2)
 {
     // Update toolpath hightlighting
     if (idx1.row() > m_currentModel->rowCount() - 2)
@@ -605,7 +605,7 @@ void frmMain::onTableCurrentChanged(QModelIndex idx1, QModelIndex idx2)
     m_selectionDrawer.update();
 }
 
-void frmMain::onTableInsertLine()
+void CandleMain::onTableInsertLine()
 {
     if (ui->tblProgram->selectionModel()->selectedRows().count() == 0 || m_processingFile)
     {
@@ -622,7 +622,7 @@ void frmMain::onTableInsertLine()
     ui->tblProgram->selectRow(row);
 }
 
-void frmMain::onTableDeleteLines()
+void CandleMain::onTableDeleteLines()
 {
     if (ui->tblProgram->selectionModel()->selectedRows().count() == 0 || m_processingFile || QMessageBox::warning(this, this->windowTitle(), tr("Delete lines?"), QMessageBox::Yes | QMessageBox::No) == QMessageBox::No)
     {

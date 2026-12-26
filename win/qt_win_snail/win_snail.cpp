@@ -13,7 +13,22 @@
 #include "cust_line.h"
 #include "cust_circle.h"
 #include "component.h"
-#include "frmmain.h"
+#include "candlemain.h"
+#include "GrIP/GrIP.h"
+#include <QVBoxLayout>
+#include <QEvent>
+#include <QSplitter>
+#include <QGroupBox>
+#include <QComboBox>
+#include <QPushButton>
+#include <QToolButton>
+#include <QScrollArea>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QCoreApplication>
+#include <QMetaObject>
+#include <QThread>
 
 QElapsedTimer el_timer;
 int	el_time=0;
@@ -29,6 +44,18 @@ win_snail::win_snail(QWidget *parent)
     , data_ready(false)
     , cnt_req(0)
     , m_candle(nullptr)
+    , m_candleMode(false)
+    , use_grbl(true)
+    , m_useGrblIni(true)
+    , m_candleQueryElapsedMs(0)
+    , m_candleHost(nullptr)
+    , m_candleConsoleMinHeight(-1)
+    , m_menuFile(nullptr)
+    , m_menuHelp(nullptr)
+    , m_candleEdit(nullptr)
+    , m_candleMachine(nullptr)
+    , m_candleConn(nullptr)
+    , m_candleConnRow(nullptr)
 
   {
     ui->setupUi(this);
@@ -67,6 +94,7 @@ win_snail::win_snail(QWidget *parent)
     loadSettings();
     //======================================
     ui->splitter->setSizes(splitter_sizes);
+    ensureMainSplitter();
     /// ====================================
  ////   qDebug() << QCameraInfo::availableCameras().count(); 
     int camid = 0; // video device id
@@ -117,7 +145,7 @@ connect(ui->Butt_load, SIGNAL(clicked()), this, SLOT(slot_butt_load()));
   connect(ui->lightSlider1, SIGNAL(valueChanged(int)), this, SLOT(slot_value_led1_changed(int)));
   ///===================================================
   pSenderThread = new QThread(this);
-  p_cmd_sender = new CcmdSender(&data_ready, &rsv_msg,  &dev_state);
+  p_cmd_sender = new CcmdSender(&data_ready, &rsv_msg,  &dev_state ,&use_grbl);
   p_cmd_sender->moveToThread(pSenderThread);
   connect(pSenderThread, SIGNAL(finished()), p_cmd_sender, SLOT(deleteLater()));
   pSenderThread->start();
@@ -189,6 +217,8 @@ connect(ui->Butt_load, SIGNAL(clicked()), this, SLOT(slot_butt_load()));
  ////ui.graphicsView->setCursor(QCursor());
 
  scene->setSceneRect(0, 0, 2000, 2000); //
+ ui->sh_widget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+ ui->sh_widget->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
 ///==================================================
  pMotorThread = new QThread(this);
  p_motor_wrk =new Cmotor_wrk(p_cmd_sender, &dev_state,&data_ready, &mot_param);
@@ -333,6 +363,23 @@ void win_snail::sl_SendCmd(can_message_t pmsg)
 
  void win_snail::req_timer_timeout(void)
  {
+     if (m_candleMode) {
+         if (!candleSerialOpen()) {
+             p_ReqTimer->stop();
+             return;
+         }
+         if (m_candle && m_candle->stateQueryActive()) {
+             int interval = p_ReqTimer->interval();
+             if (interval <= 0)
+                 interval = REQ_TIME_DT;
+             m_candleQueryElapsedMs += interval;
+             if (m_candleQueryElapsedMs >= m_candle->stateQueryIntervalMs()) {
+                 m_candleQueryElapsedMs = 0;
+                 m_candle->pollStatus();
+             }
+         }
+         return;
+     }
      if (!msg_queue.isEmpty()) {
          can_message_t t_can_message;
          t_can_message = msg_queue.dequeue();
@@ -382,8 +429,9 @@ void win_snail::sl_SendCmd(can_message_t pmsg)
 
 win_snail::~win_snail()
 {
+ if (m_candleMode)
+  leaveCandleMode();
  if (m_candle) {
-  m_candle->close();
   delete m_candle;
   m_candle = nullptr;
  }
@@ -668,15 +716,15 @@ void win_snail::sl_newPrj()
 {
     qDebug() << "sl_newPrj";
     QString path = QFileDialog::getSaveFileName(this, tr("New project"), tr("Project files (*.dprj)")); 
-    QFile file(path); /*   QFile*/
-    if (file.open(QIODevice::WriteOnly)) /*      .   */
+    QFile file(path); /*ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ QFile*/
+    if (file.open(QIODevice::WriteOnly)) /*ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½. ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½*/
     {
         QByteArray data;
         data = QString("first string").toUtf8();
        ///?? data.append(QString("second string"));
       ///???  data.append(QString("%1").arg(100));
-        file.write(data); /* */
-        file.close(); /* */
+        file.write(data); /*ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½*/
+        file.close(); /*ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½*/
     }
   ///  QString fileName = QFileDialog::getExistingDirectory(this, tr("Open Dir"));
 
@@ -706,13 +754,692 @@ void win_snail::createThreads()
 #endif
 void win_snail::slot_butt_candle()
 {
+ if (m_candleMode)
+  leaveCandleMode();
+ else
+  enterCandleMode();
+}
+
+void win_snail::enterCandleMode()
+{
+ if (m_candleMode)
+  return;
  if (!m_candle) {
-  m_candle = new frmMain();
-  m_candle->setAttribute(Qt::WA_QuitOnClose, false);
+  m_candle = new CandleMain();
+  m_candle->p_cmd_sender = p_cmd_sender;
+  GrIP_SetCmdSender(p_cmd_sender);
+  m_candle->hide();
  }
- m_candle->show();
- m_candle->raise();
- m_candle->activateWindow();
+
+ ensureMainSplitter();
+ m_splitSizes = ui->splitter->sizes();
+ m_jogHidden.clear();
+ const QObjectList jogKids = ui->widgetJog->children();
+ for (QObject* obj : jogKids) {
+  QWidget* child = qobject_cast<QWidget*>(obj);
+  if (child && child->isVisible()) {
+   m_jogHidden.append(child);
+   child->hide();
+  }
+ }
+
+ {
+  QList<int> sizes;
+  int total = ui->splitter->height();
+  sizes << total * 55 / 100 << total * 45 / 100;
+  ui->splitter->setSizes(sizes);
+ }
+
+ QWidget* candleJog = m_candle->findChild<QWidget*>("widgetJog");
+ QWidget* candleJogBox = m_candle->findChild<QWidget*>("grpJog");
+ candleJog->setParent(ui->widgetJog);
+ candleJog->setGeometry(ui->widgetJog->rect());
+ candleJog->show();
+ candleJogBox->hide();
+
+ QWidget* visual = m_candle->findChild<QWidget*>("frame");
+ QSplitter* candleSplit = m_candle->findChild<QSplitter*>("splitter");
+ visual->setParent(ui->CamWidget);
+ visual->setGeometry(ui->CamWidget->rect());
+ visual->show();
+ visual->raise();
+ if (candleSplit && candleSplit->count() < 2) {
+  QWidget* placeholder = new QWidget();
+  placeholder->setObjectName("candleSplitPlaceholder");
+  placeholder->setFixedHeight(0);
+  candleSplit->insertWidget(0, placeholder);
+ }
+
+ if (!m_candleHost) {
+  m_candleHost = new QWidget(ui->sh_widget);
+  QVBoxLayout* hostLayout = new QVBoxLayout(m_candleHost);
+  hostLayout->setContentsMargins(0, 0, 0, 0);
+  hostLayout->setSpacing(2);
+ }
+ m_candle->menuBar()->hide();
+ mergeCandleMenus();
+ placeCandleConnect();
+ QWidget* candleCentral = m_candle->centralWidget();
+ candleCentral->setParent(m_candleHost);
+ m_candleHost->layout()->addWidget(candleCentral);
+ candleCentral->show();
+ m_candleHost->setGeometry(ui->sh_widget->rect());
+ m_candleHost->show();
+ m_candleHost->raise();
+ placeCandleLimits();
+ if (QWidget* console = m_candleHost->findChild<QWidget*>("grpConsole")) {
+  m_candleConsoleMinHeight = console->minimumHeight();
+  console->setMinimumHeight(72);
+ }
+ setCandleUnusedVisible(false);
+ ui->sh_widget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+ ui->sh_widget->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+ if (QScrollArea* candleScroll = m_candleHost->findChild<QScrollArea*>("scrollArea")) {
+  candleScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  candleScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+ }
+
+ ui->widgetJog->installEventFilter(this);
+ ui->CamWidget->installEventFilter(this);
+ ui->sh_widget->installEventFilter(this);
+
+ m_candleMode = true;
+ use_grbl = true;
+ ui->pushButtonCandle->setStyleSheet("background-color: green; ");
+ layoutCandleMode();
+ syncCandlePortName();
+ if (m_can_isConnected) {
+  p_ReqTimer->stop();
+  setCanConnectedBlocking(false);
+  QThread::msleep(80);
+  openCandleSharedPort();
+ }
+ showSharedConnectButton(candleSerialOpen());
+ syncCandleReqTimer();
+}
+
+void win_snail::leaveCandleMode()
+{
+ if (!m_candleMode || !m_candle)
+  return;
+
+ const bool reopenCan = candleSerialOpen();
+ p_ReqTimer->stop();
+ m_candleMode = false;
+ if (p_cmd_sender && p_cmd_sender->isRawOpen())
+  closeCandleSharedPort();
+ if (reopenCan) {
+  QThread::msleep(80);
+  setCanConnectedBlocking(true);
+ }
+
+ ui->widgetJog->removeEventFilter(this);
+ ui->CamWidget->removeEventFilter(this);
+ ui->sh_widget->removeEventFilter(this);
+
+ QWidget* candleJog = ui->widgetJog->findChild<QWidget*>("widgetJog");
+ QWidget* candleCentral = m_candleHost->findChild<QWidget*>("centralWidget");
+ QWidget* candleJogBox = candleCentral->findChild<QWidget*>("grpJog");
+ QWidget* visual = ui->CamWidget->findChild<QWidget*>("frame");
+ QSplitter* candleSplit = candleCentral->findChild<QSplitter*>("splitter");
+
+ candleJog->setParent(candleJogBox);
+ candleJogBox->layout()->addWidget(candleJog);
+ candleJogBox->show();
+ candleJog->show();
+
+ QWidget* placeholder = candleSplit ? candleSplit->findChild<QWidget*>("candleSplitPlaceholder") : nullptr;
+ if (placeholder) {
+  placeholder->setParent(nullptr);
+  delete placeholder;
+ }
+ visual->setParent(candleSplit);
+ candleSplit->insertWidget(0, visual);
+ visual->show();
+
+ unmergeCandleMenus();
+ restoreCandleLimits();
+ restoreCandleControl();
+ restoreCandleState();
+ setCandleUnusedVisible(true);
+ if (m_candleConsoleMinHeight >= 0) {
+  QWidget* console = m_candleHost ? m_candleHost->findChild<QWidget*>("grpConsole") : nullptr;
+  if (!console)
+   console = m_candle->findChild<QWidget*>("grpConsole");
+  if (console)
+   console->setMinimumHeight(m_candleConsoleMinHeight);
+  QWidget* command = m_candleHost ? m_candleHost->findChild<QWidget*>("cboCommand") : nullptr;
+  if (!command)
+   command = m_candle->findChild<QWidget*>("cboCommand");
+  if (command)
+   command->setStyleSheet("QComboBox {padding: 2;}");
+  m_candleConsoleMinHeight = -1;
+ }
+ restoreCandleConnect();
+ if (m_candleHost)
+  m_candleHost->layout()->removeWidget(candleCentral);
+ m_candle->setMenuBar(m_candle->menuBar());
+ m_candle->setCentralWidget(candleCentral);
+ if (m_candleHost)
+  m_candleHost->hide();
+
+ for (QWidget* child : m_jogHidden)
+  child->show();
+ m_jogHidden.clear();
+ if (!m_splitSizes.isEmpty())
+  ui->splitter->setSizes(m_splitSizes);
+ ensureMainSplitter();
+
+ m_candleMode = false;
+ use_grbl = m_useGrblIni;
+ ui->sh_widget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+ ui->sh_widget->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+ ui->pushButtonCandle->setStyleSheet("");
+}
+
+void win_snail::mergeCandleMenus()
+{
+ if (!m_candle || !m_menuFile || !m_menuHelp)
+  return;
+
+ QMenu* candleFile = m_candle->findChild<QMenu*>("mnuFile");
+ QAction* candleExit = m_candle->findChild<QAction*>("actFileExit");
+ m_candleMenuAdded.clear();
+ if (candleFile) {
+  m_candleMenuAdded.append(m_menuFile->addSeparator());
+  const QList<QAction*> fileActions = candleFile->actions();
+  for (QAction* action : fileActions) {
+   if (action == candleExit)
+    continue;
+   m_menuFile->addAction(action);
+   m_candleMenuAdded.append(action);
+  }
+ }
+
+ m_candleEdit = m_candle->findChild<QMenu*>("mnuService");
+ m_candleMachine = m_candle->findChild<QMenu*>("menuMachine");
+ QMenuBar* bar = qobject_cast<QMenuBar*>(ui->horizontalLayout_menu->menuBar());
+ if (!bar)
+  bar = menuBar();
+ if (menuBar() && menuBar() != bar)
+  menuBar()->hide();
+ if (m_candleEdit)
+  bar->insertMenu(m_menuHelp->menuAction(), m_candleEdit);
+ if (m_candleMachine)
+  bar->insertMenu(m_menuHelp->menuAction(), m_candleMachine);
+
+ QAction* about = m_candle->findChild<QAction*>("actAbout");
+ if (about) {
+  m_menuHelp->addAction(about);
+  m_candleMenuAdded.append(about);
+ }
+}
+
+void win_snail::unmergeCandleMenus()
+{
+ if (m_menuFile) {
+  for (QAction* action : m_candleMenuAdded) {
+   if (m_menuFile->actions().contains(action))
+    m_menuFile->removeAction(action);
+   if (m_menuHelp && m_menuHelp->actions().contains(action))
+    m_menuHelp->removeAction(action);
+  }
+ }
+ m_candleMenuAdded.clear();
+
+ QMenuBar* candleBar = m_candle ? m_candle->menuBar() : nullptr;
+ if (candleBar && m_candleEdit)
+  candleBar->addMenu(m_candleEdit);
+ if (candleBar && m_candleMachine)
+  candleBar->addMenu(m_candleMachine);
+ m_candleEdit = nullptr;
+ m_candleMachine = nullptr;
+}
+
+static QWidget* candleRoot(CandleMain* candle, QWidget* host)
+{
+ if (host)
+  return host;
+ return candle;
+}
+
+static void setCandleConnectVisible(QWidget* root, bool visible)
+{
+ if (!root)
+  return;
+ const char* names[] = {
+  "label_3", "comboProtocol", "label_4", "comboInterface",
+  "btnReload", "label_21", "comboBaud", "btnConnect"
+ };
+ for (const char* name : names) {
+  QWidget* widget = root->findChild<QWidget*>(name);
+  if (widget)
+   widget->setVisible(visible);
+ }
+}
+
+void win_snail::placeCandleConnect()
+{
+ if (!m_candle)
+  return;
+
+ QGroupBox* program = m_candle->findChild<QGroupBox*>("grpProgram");
+ if (!program && m_candleHost)
+  program = m_candleHost->findChild<QGroupBox*>("grpProgram");
+ if (program)
+  program->setTitle(QString());
+ setCandleConnectVisible(program ? static_cast<QWidget*>(program) : m_candle, false);
+ if (m_candleConn)
+  m_candleConn->hide();
+}
+
+void win_snail::restoreCandleConnect()
+{
+ QWidget* root = candleRoot(m_candle, m_candleHost);
+ QGroupBox* program = root ? root->findChild<QGroupBox*>("grpProgram") : nullptr;
+ if (!program && m_candle)
+  program = m_candle->findChild<QGroupBox*>("grpProgram");
+ if (program)
+  program->setTitle("G-Code Program");
+ setCandleConnectVisible(program ? static_cast<QWidget*>(program) : root, true);
+ if (m_candleConn)
+  m_candleConn->hide();
+ showSharedConnectButton(m_can_isConnected);
+ if (!m_can_isConnected)
+  ui->buttConCAN->setText(tr("ConCAN"));
+}
+
+void win_snail::setCanConnectedBlocking(bool on)
+{
+ if (!p_cmd_sender)
+  return;
+ if (on)
+  QMetaObject::invokeMethod(p_cmd_sender, "sl_set_com_name", Qt::BlockingQueuedConnection, Q_ARG(QString, ComPortName));
+ QMetaObject::invokeMethod(p_cmd_sender, "sl_connect", Qt::BlockingQueuedConnection, Q_ARG(bool, on));
+ QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
+ QCoreApplication::processEvents();
+}
+
+void win_snail::syncCandlePortName()
+{
+ if (!m_candle || ComPortName.isEmpty())
+  return;
+ QWidget* root = candleRoot(m_candle, m_candleHost);
+ QComboBox* interfaceBox = root ? root->findChild<QComboBox*>("comboInterface") : nullptr;
+ if (!interfaceBox && m_candle)
+  interfaceBox = m_candle->findChild<QComboBox*>("comboInterface");
+ if (!interfaceBox)
+  return;
+ if (interfaceBox->findText(ComPortName) < 0)
+  interfaceBox->addItem(ComPortName);
+ interfaceBox->setCurrentText(ComPortName);
+ QComboBox* baud = root ? root->findChild<QComboBox*>("comboBaud") : nullptr;
+ if (!baud && m_candle)
+  baud = m_candle->findChild<QComboBox*>("comboBaud");
+ if (baud && baud->findText("115200") >= 0)
+  baud->setCurrentText("115200");
+}
+
+bool win_snail::candleSerialOpen()
+{
+ if (!p_cmd_sender || !p_cmd_sender->isRawOpen())
+  return false;
+ QWidget* root = candleRoot(m_candle, m_candleHost);
+ QComboBox* interfaceBox = root ? root->findChild<QComboBox*>("comboInterface") : nullptr;
+ if (!interfaceBox && m_candle)
+  interfaceBox = m_candle->findChild<QComboBox*>("comboInterface");
+ if (interfaceBox && interfaceBox->currentText() == "ETHERNET")
+  return false;
+ return true;
+}
+
+void win_snail::openCandleSharedPort()
+{
+ if (!m_candle)
+  return;
+ syncCandlePortName();
+ QWidget* root = candleRoot(m_candle, m_candleHost);
+ QPushButton* connectBtn = root ? root->findChild<QPushButton*>("btnConnect") : nullptr;
+ if (!connectBtn && m_candle)
+  connectBtn = m_candle->findChild<QPushButton*>("btnConnect");
+ if (connectBtn && connectBtn->text() != "Disconnect")
+  connectBtn->click();
+}
+
+void win_snail::closeCandleSharedPort()
+{
+ if (!m_candle || !p_cmd_sender || !p_cmd_sender->isRawOpen())
+  return;
+ QWidget* root = candleRoot(m_candle, m_candleHost);
+ QPushButton* connectBtn = root ? root->findChild<QPushButton*>("btnConnect") : nullptr;
+ if (!connectBtn && m_candle)
+  connectBtn = m_candle->findChild<QPushButton*>("btnConnect");
+ if (connectBtn && connectBtn->text() == "Disconnect")
+  connectBtn->click();
+ else if (p_cmd_sender->isRawOpen())
+  p_cmd_sender->closeRaw();
+}
+
+void win_snail::syncCandleReqTimer()
+{
+ if (!m_candleMode)
+  return;
+ if (candleSerialOpen()) {
+  if (!p_ReqTimer->isActive()) {
+   m_candleQueryElapsedMs = 0;
+   p_ReqTimer->start(REQ_TIME_DT);
+  }
+ } else {
+  p_ReqTimer->stop();
+ }
+}
+
+void win_snail::showSharedConnectButton(bool connected)
+{
+ if (connected) {
+  ui->buttConCAN->setText(tr("Disconnect"));
+  ui->buttConCAN->setStyleSheet("background-color: green;");
+ } else {
+  ui->buttConCAN->setText(m_candleMode ? tr("ConCAN") : tr("Connect"));
+  ui->buttConCAN->setStyleSheet("");
+ }
+}
+
+void win_snail::placeCandleLimits()
+{
+ QWidget* root = m_candleHost ? static_cast<QWidget*>(m_candleHost) : static_cast<QWidget*>(m_candle);
+ if (!root)
+  root = m_candle;
+ QWidget* limRow = root ? root->findChild<QWidget*>("candleLimits") : nullptr;
+ if (!limRow && m_candle)
+  limRow = m_candle->findChild<QWidget*>("candleLimits");
+ if (!limRow)
+  return;
+
+ QGroupBox* state = limRow->parentWidget() ? qobject_cast<QGroupBox*>(limRow->parentWidget()) : nullptr;
+ if (!state && root)
+  state = root->findChild<QGroupBox*>("grpState");
+ if (state && state->layout())
+  state->layout()->removeWidget(limRow);
+
+ limRow->setParent(ui->widget1);
+ if (QHBoxLayout* lay = qobject_cast<QHBoxLayout*>(limRow->layout())) {
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(1);
+  for (int i = 0; i < lay->count(); ++i) {
+   QLayoutItem* item = lay->itemAt(i);
+   if (item && item->spacerItem())
+    item->spacerItem()->changeSize(2, 0);
+  }
+ }
+ const QList<QLabel*> labels = limRow->findChildren<QLabel*>();
+ for (QLabel* lbl : labels) {
+  QFont font = lbl->font();
+  font.setPointSize(8);
+  lbl->setFont(font);
+  if (lbl->text() == "Limits:" || lbl->text() == tr("Limits:"))
+   continue;
+  lbl->setMinimumSize(36, 22);
+  lbl->setMaximumWidth(36);
+ }
+ limRow->setGeometry(2, 38, 246, 26);
+ limRow->show();
+ limRow->raise();
+ ui->Butt_x_con->hide();
+ ui->Butt_y_con->hide();
+ ui->Butt_z_con->hide();
+ placeCandleState();
+}
+
+void win_snail::restoreCandleLimits()
+{
+ QWidget* limRow = ui->widget1->findChild<QWidget*>("candleLimits");
+ if (!limRow)
+  return;
+
+ const QList<QLabel*> labels = limRow->findChildren<QLabel*>();
+ for (QLabel* lbl : labels) {
+  lbl->setFont(QFont());
+  if (lbl->text() == "Limits:" || lbl->text() == tr("Limits:"))
+   continue;
+  lbl->setMinimumSize(52, 24);
+  lbl->setMaximumWidth(QWIDGETSIZE_MAX);
+ }
+ if (QHBoxLayout* lay = qobject_cast<QHBoxLayout*>(limRow->layout())) {
+  lay->setSpacing(4);
+  for (int i = 0; i < lay->count(); ++i) {
+   QLayoutItem* item = lay->itemAt(i);
+   if (item && item->spacerItem())
+    item->spacerItem()->changeSize(10, 0);
+  }
+ }
+
+ QWidget* root = m_candleHost ? static_cast<QWidget*>(m_candleHost) : static_cast<QWidget*>(m_candle);
+ QGroupBox* state = ui->widget1->findChild<QGroupBox*>("grpState");
+ if (!state && root)
+  state = root->findChild<QGroupBox*>("grpState");
+ if (!state && m_candle)
+  state = m_candle->findChild<QGroupBox*>("grpState");
+ if (state) {
+  limRow->setParent(state);
+  if (QVBoxLayout* stateLay = qobject_cast<QVBoxLayout*>(state->layout()))
+   stateLay->insertWidget(2, limRow);
+  limRow->show();
+ }
+ ui->Butt_x_con->show();
+ ui->Butt_y_con->show();
+ ui->Butt_z_con->show();
+}
+
+void win_snail::placeCandleState()
+{
+ QWidget* root = m_candleHost ? static_cast<QWidget*>(m_candleHost) : static_cast<QWidget*>(m_candle);
+ QGroupBox* state = root ? root->findChild<QGroupBox*>("grpState") : nullptr;
+ if (!state && m_candle)
+  state = m_candle->findChild<QGroupBox*>("grpState");
+ if (!state)
+  return;
+
+ if (state->parentWidget() && state->parentWidget()->layout())
+  state->parentWidget()->layout()->removeWidget(state);
+
+ const char* posNames[] = { "txtWPosX", "txtWPosY", "txtWPosZ", "txtMPosX", "txtMPosY", "txtMPosZ", "txtStatus" };
+ for (const char* name : posNames) {
+  QWidget* field = state->findChild<QWidget*>(name);
+  if (field)
+   field->setMinimumHeight(22);
+ }
+ QWidget* reset = state->findChild<QWidget*>("cmdReset");
+ if (reset)
+  reset->setMinimumSize(40, 40);
+
+ const QRect stateRect(2, 66, 246, 200);
+ m_candleSideHidden.clear();
+ const QObjectList sideKids = ui->widget1->children();
+ for (QObject* obj : sideKids) {
+  QWidget* child = qobject_cast<QWidget*>(obj);
+  if (!child || child == state || !child->isVisible())
+   continue;
+  if (child->objectName() == "candleLimits")
+   continue;
+  if (child->geometry().intersects(stateRect)) {
+   m_candleSideHidden.append(child);
+   child->hide();
+  }
+ }
+
+ state->setParent(ui->widget1);
+ state->setGeometry(stateRect);
+ state->show();
+ state->raise();
+ placeCandleControl();
+}
+
+void win_snail::restoreCandleState()
+{
+ QGroupBox* state = ui->widget1->findChild<QGroupBox*>("grpState");
+ if (state) {
+  QWidget* status = state->findChild<QWidget*>("txtStatus");
+  if (status)
+   status->setMinimumHeight(34);
+  const char* posNames[] = { "txtWPosX", "txtWPosY", "txtWPosZ", "txtMPosX", "txtMPosY", "txtMPosZ" };
+  for (const char* name : posNames) {
+   QWidget* field = state->findChild<QWidget*>(name);
+   if (field)
+    field->setMinimumHeight(30);
+  }
+  QWidget* reset = state->findChild<QWidget*>("cmdReset");
+  if (reset)
+   reset->setMinimumSize(52, 52);
+
+  QWidget* root = m_candleHost ? static_cast<QWidget*>(m_candleHost) : static_cast<QWidget*>(m_candle);
+  QGroupBox* control = root ? root->findChild<QGroupBox*>("grpControl") : nullptr;
+  if (!control && m_candle)
+   control = m_candle->findChild<QGroupBox*>("grpControl");
+  QWidget* rowParent = control ? control->parentWidget() : nullptr;
+  if (rowParent) {
+   state->setParent(rowParent);
+   if (QHBoxLayout* row = qobject_cast<QHBoxLayout*>(rowParent->layout()))
+    row->insertWidget(0, state);
+   state->show();
+  }
+ }
+
+ for (QWidget* child : m_candleSideHidden)
+  child->show();
+ m_candleSideHidden.clear();
+}
+
+void win_snail::placeCandleControl()
+{
+ QWidget* root = m_candleHost ? static_cast<QWidget*>(m_candleHost) : static_cast<QWidget*>(m_candle);
+ QGroupBox* control = root ? root->findChild<QGroupBox*>("grpControl") : nullptr;
+ if (!control && m_candle)
+  control = m_candle->findChild<QGroupBox*>("grpControl");
+ if (!control)
+  return;
+
+ if (control->parentWidget() && control->parentWidget()->layout())
+  control->parentWidget()->layout()->removeWidget(control);
+
+ const QList<QToolButton*> buttons = control->findChildren<QToolButton*>();
+ for (QToolButton* button : buttons)
+  button->setMinimumSize(48, 48);
+
+ const QRect controlRect(2, 270, 246, 168);
+ const QObjectList sideKids = ui->widget1->children();
+ for (QObject* obj : sideKids) {
+  QWidget* child = qobject_cast<QWidget*>(obj);
+  if (!child || child == control || !child->isVisible())
+   continue;
+  if (child->objectName() == "candleLimits" || child->objectName() == "grpState")
+   continue;
+  if (child->geometry().intersects(controlRect) && !m_candleSideHidden.contains(child)) {
+   m_candleSideHidden.append(child);
+   child->hide();
+  }
+ }
+
+ control->setParent(ui->widget1);
+ control->setGeometry(controlRect);
+ control->show();
+ control->raise();
+}
+
+void win_snail::restoreCandleControl()
+{
+ QGroupBox* control = ui->widget1->findChild<QGroupBox*>("grpControl");
+ if (!control)
+  return;
+
+ const QList<QToolButton*> buttons = control->findChildren<QToolButton*>();
+ for (QToolButton* button : buttons)
+  button->setMinimumSize(54, 54);
+
+ QWidget* root = m_candleHost ? static_cast<QWidget*>(m_candleHost) : static_cast<QWidget*>(m_candle);
+ QHBoxLayout* row = root ? root->findChild<QHBoxLayout*>("horizontalLayout_28") : nullptr;
+ if (!row && m_candle)
+  row = m_candle->findChild<QHBoxLayout*>("horizontalLayout_28");
+ if (row && row->parentWidget()) {
+  control->setParent(row->parentWidget());
+  row->insertWidget(0, control);
+  control->show();
+ }
+}
+
+void win_snail::setCandleUnusedVisible(bool visible)
+{
+ QWidget* root = m_candleHost ? static_cast<QWidget*>(m_candleHost) : static_cast<QWidget*>(m_candle);
+ if (!root)
+  root = m_candle;
+ if (!root)
+  return;
+ const char* names[] = { "grpSpindle", "grpOverriding", "grpUserCommands" };
+ for (const char* name : names) {
+  QWidget* panel = root->findChild<QWidget*>(name);
+  if (!panel && m_candle)
+   panel = m_candle->findChild<QWidget*>(name);
+  if (panel)
+   panel->setVisible(visible);
+ }
+ const char* heightNames[] = { "grpHeightMap", "grpHeightMapSettings", "tblHeightMap" };
+ for (const char* name : heightNames) {
+  QWidget* panel = root->findChild<QWidget*>(name);
+  if (!panel && m_candle)
+   panel = m_candle->findChild<QWidget*>(name);
+  if (panel)
+   panel->hide();
+ }
+ const char* sideNames[] = { "splitPanels", "line" };
+ for (const char* name : sideNames) {
+  QWidget* panel = root->findChild<QWidget*>(name);
+  if (!panel && m_candle)
+   panel = m_candle->findChild<QWidget*>(name);
+  if (panel)
+   panel->setVisible(visible);
+ }
+}
+
+void win_snail::ensureMainSplitter()
+{
+ QList<int> sizes = ui->splitter->sizes();
+ if (sizes.size() >= 2 && sizes[1] >= 120)
+  return;
+ int total = ui->splitter->height();
+ if (total < 240)
+  total = 400;
+ QList<int> visible;
+ visible << total * 55 / 100 << total * 45 / 100;
+ ui->splitter->setSizes(visible);
+}
+
+void win_snail::layoutCandleMode()
+{
+ if (!m_candleMode || !m_candle)
+  return;
+ QWidget* candleJog = ui->widgetJog->findChild<QWidget*>("widgetJog");
+ QWidget* visual = ui->CamWidget->findChild<QWidget*>("frame");
+ if (candleJog && candleJog->parentWidget() == ui->widgetJog)
+  candleJog->setGeometry(ui->widgetJog->rect());
+ if (visual && visual->parentWidget() == ui->CamWidget)
+  visual->setGeometry(ui->CamWidget->rect());
+ if (m_candleHost)
+  m_candleHost->setGeometry(ui->sh_widget->rect());
+ setCandleUnusedVisible(false);
+ if (m_candleHost) {
+  if (QWidget* console = m_candleHost->findChild<QWidget*>("grpConsole"))
+   console->setMinimumHeight(72);
+  const char* commandNames[] = { "txtConsole", "cboCommand", "cmdCommandSend", "cmdClearConsole" };
+  for (const char* name : commandNames) {
+   QWidget* widget = m_candleHost->findChild<QWidget*>(name);
+   if (widget)
+    widget->show();
+  }
+  if (QWidget* command = m_candleHost->findChild<QWidget*>("cboCommand")) {
+   command->setMinimumHeight(24);
+   command->setStyleSheet("QComboBox { background: white; border: 1px solid #6e6e6e; padding: 2px; } QComboBox:disabled { background: #f7f7f7; border: 1px solid #8a8a8a; color: #444444; }");
+  }
+ }
 }
 void win_snail::slot_butt_cross()
 {
@@ -899,6 +1626,72 @@ void win_snail::sl_can_connected(bool iflag)
 }
 void win_snail::slot_butt_con_can()
 {
+ if (m_candleMode && m_candle) {
+  QWidget* root = candleRoot(m_candle, m_candleHost);
+  QPushButton* connectBtn = root->findChild<QPushButton*>("btnConnect");
+  QComboBox* protocol = root->findChild<QComboBox*>("comboProtocol");
+  QComboBox* interfaceBox = root->findChild<QComboBox*>("comboInterface");
+  QComboBox* baud = root->findChild<QComboBox*>("comboBaud");
+  if (connectBtn && connectBtn->text() == "Disconnect") {
+   connectBtn->click();
+  } else if (protocol && interfaceBox && baud) {
+   QStringList protocols;
+   QStringList interfaces;
+   QStringList bauds;
+   for (int i = 0; i < protocol->count(); ++i)
+    protocols << protocol->itemText(i);
+   for (int i = 0; i < interfaceBox->count(); ++i)
+    interfaces << interfaceBox->itemText(i);
+   for (int i = 0; i < baud->count(); ++i)
+    bauds << baud->itemText(i);
+
+   PortPropDialog port_dialog(this);
+   port_dialog.SetCandleMode(true);
+   if (!ComPortName.isEmpty() && !interfaces.contains(ComPortName))
+    interfaces << ComPortName;
+   port_dialog.SetCandleLists(protocols, interfaces, bauds);
+   QString candleInterface = ComPortName.isEmpty() ? interfaceBox->currentText() : ComPortName;
+   QString candleBaud = baud->currentText().isEmpty() ? QStringLiteral("115200") : baud->currentText();
+   port_dialog.SetCandleValues(protocol->currentText(), candleInterface, candleBaud);
+   if (port_dialog.exec() == QDialog::Accepted) {
+    QString protocolName;
+    QString interfaceName;
+    QString baudName;
+    port_dialog.GetCandleValues(protocolName, interfaceName, baudName);
+    if (protocol->findText(protocolName) < 0)
+     protocol->addItem(protocolName);
+    protocol->setCurrentText(protocolName);
+    if (interfaceBox->findText(interfaceName) < 0)
+     interfaceBox->addItem(interfaceName);
+    interfaceBox->setCurrentText(interfaceName);
+    if (baud->findText(baudName) < 0)
+     baud->addItem(baudName);
+    baud->setCurrentText(baudName);
+    if (interfaceName != "ETHERNET") {
+     ComPortName = interfaceName;
+     saveSettings();
+     emit s_set_can_com_name(ComPortName);
+    }
+    if (connectBtn)
+     connectBtn->click();
+    else
+     QMetaObject::invokeMethod(m_candle, "on_btnConnect_clicked", Qt::DirectConnection);
+   }
+  }
+  QGroupBox* program = root->findChild<QGroupBox*>("grpProgram");
+  if (program)
+   program->setTitle(QString());
+  setCandleConnectVisible(program ? static_cast<QWidget*>(program) : root, false);
+  if (connectBtn && connectBtn->text() == "Disconnect") {
+   ui->buttConCAN->setText(tr("Disconnect"));
+   ui->buttConCAN->setStyleSheet("background-color: green;");
+  } else {
+   ui->buttConCAN->setText(tr("ConCAN"));
+   ui->buttConCAN->setStyleSheet("");
+  }
+  syncCandleReqTimer();
+  return;
+ }
     qDebug() << "start can";
  if (m_can_isConnected)
     {
@@ -918,6 +1711,7 @@ else
             saveSettings();
             emit s_set_can_com_name(ComPortName);
             emit s_can_connect(true);
+            syncCandlePortName();
         }
         delete port_dialog;
     }
@@ -1138,6 +1932,7 @@ void win_snail::saveSettings(void)
     QSettings settings(QCoreApplication::applicationDirPath() + "//snail.ini",
         QSettings::IniFormat);
     settings.setValue("PortName", ComPortName);
+    settings.setValue("use_grbl", m_useGrblIni);
     settings.setValue("LibPath", lib_path);
 
     ///================ Colors =======================================================
@@ -1200,6 +1995,8 @@ void win_snail::loadSettings(void)
     QSettings settings(QCoreApplication::applicationDirPath() + "//snail.ini",
         QSettings::IniFormat);
     ComPortName = settings.value("PortName", "COM16").toString();
+    m_useGrblIni = settings.value("use_grbl", true).toBool();
+    use_grbl = m_candleMode ? true : m_useGrblIni;
     lib_path = settings.value("LibPath", "").toString();
 
     ///================ Colors =======================================================
@@ -1265,10 +2062,11 @@ void win_snail::loadSettings(void)
 ///==========================================================
 bool win_snail::eventFilter(QObject* obj, QEvent* event)
 {
-    qDebug() << "eventFilter";
-
+    if (m_candleMode && event->type() == QEvent::Resize &&
+        (obj == ui->widgetJog || obj == ui->CamWidget || obj == ui->sh_widget)) {
+        layoutCandleMode();
+    }
     return QMainWindow::eventFilter(obj, event);
-
 }
 ////label_rule
 void win_snail::sl_show_rule_coord(QRect& rc)
@@ -1282,6 +2080,7 @@ ui->label_rule->setText(rule_coord);
 void win_snail::createMenus() {
     QMenuBar* menubar = menuBar();
     QMenu* menuFile = menubar->addMenu(tr("&File"));
+    m_menuFile = menuFile;
     QMenu* menuNew = menuFile->addMenu(tr("&New"));
     QMenu* menuOpen = menuFile->addMenu(tr("&Open"));
     QMenu* menuRecent = menuFile->addMenu(tr("&Recent"));
@@ -1310,11 +2109,14 @@ void win_snail::createMenus() {
     connect(actionCandle, SIGNAL(triggered()), this, SLOT(slot_butt_candle()));
 
     QMenu* menuHelp = menubar->addMenu(tr("&Help"));
+    m_menuHelp = menuHelp;
 
  ////    menuFile->addAction(new QAction("Open", this));
  //////   menuFile->addAction(new QAction("Close", this));
     ///layout->setMenuBar(mainMenu);
     ui->horizontalLayout_menu->setMenuBar(menubar);
+    if (menuBar() && menuBar() != menubar)
+     menuBar()->hide();
 }
 
 ///=================================================================

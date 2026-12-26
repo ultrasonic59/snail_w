@@ -19,13 +19,17 @@
 #include <QScrollBar>
 #include <QMimeData>
 
-#include "frmmain.h"
-#include "ui_frmmain.h"
+#include "candlemain.h"
+#include "ui_candlemain.h"
 
+#ifdef QT_WIN_SNAIL
+#include "candle_port_if.h"
+#else
 #include "interface/SerialInterface.h"
+#endif
 
 
-bool frmMain::eventFilter(QObject *obj, QEvent *event)
+bool CandleMain::eventFilter(QObject *obj, QEvent *event)
 {
     // Main form events
     if (obj == this || obj == ui->tblProgram || obj == ui->cboJogStep || obj == ui->cboJogFeed)
@@ -179,7 +183,7 @@ bool frmMain::eventFilter(QObject *obj, QEvent *event)
     return QMainWindow::eventFilter(obj, event);
 }
 
-void frmMain::showEvent(QShowEvent *se)
+void CandleMain::showEvent(QShowEvent *se)
 {
     Q_UNUSED(se)
 
@@ -200,14 +204,14 @@ void frmMain::showEvent(QShowEvent *se)
     resizeCheckBoxes();
 }
 
-void frmMain::hideEvent(QHideEvent *he)
+void CandleMain::hideEvent(QHideEvent *he)
 {
     Q_UNUSED(he)
 
     ui->glwVisualizer->setUpdatesEnabled(false);
 }
 
-void frmMain::resizeEvent(QResizeEvent *re)
+void CandleMain::resizeEvent(QResizeEvent *re)
 {
     Q_UNUSED(re)
 
@@ -216,7 +220,7 @@ void frmMain::resizeEvent(QResizeEvent *re)
     resizeTableHeightMapSections();
 }
 
-void frmMain::timerEvent(QTimerEvent *te)
+void CandleMain::timerEvent(QTimerEvent *te)
 {
     if (te->timerId() == m_timerToolAnimation.timerId())
     {
@@ -228,7 +232,7 @@ void frmMain::timerEvent(QTimerEvent *te)
     }
 }
 
-void frmMain::closeEvent(QCloseEvent *ce)
+void CandleMain::closeEvent(QCloseEvent *ce)
 {
     bool mode = m_heightMapMode;
     m_heightMapMode = false;
@@ -264,7 +268,7 @@ void frmMain::closeEvent(QCloseEvent *ce)
     mCommandsSent.clear();
 }
 
-void frmMain::dragEnterEvent(QDragEnterEvent *dee)
+void CandleMain::dragEnterEvent(QDragEnterEvent *dee)
 {
     if (m_processingFile)
     {
@@ -286,7 +290,7 @@ void frmMain::dragEnterEvent(QDragEnterEvent *dee)
     }
 }
 
-void frmMain::dropEvent(QDropEvent *de)
+void CandleMain::dropEvent(QDropEvent *de)
 {
     QString fileName = de->mimeData()->urls().at(0).toLocalFile();
 

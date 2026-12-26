@@ -20,7 +20,30 @@
 #include <stdio.h>
 #include <string.h>
 #include <QtEndian>
+#include <QByteArray>
+#ifdef QT_WIN_SNAIL
+#include "cmd_sender.h"
+static CcmdSender* p_cmd_sender = 0;
+void GrIP_SetCmdSender(CcmdSender* sender)
+{
+    p_cmd_sender = sender;
+}
+#define SerialIf_Write(data, len) (p_cmd_sender ? p_cmd_sender->writeRaw((const char*)(data), (len)) : -1)
+#define SerialIf_IsDataAvailable() (p_cmd_sender ? p_cmd_sender->bytesAvailableRaw() : 0)
+#define SerialIf_Read(data, max) gripRead(data, max)
+static qint64 gripRead(quint8* data, qint64 max)
+{
+    if (!p_cmd_sender || !data || max <= 0)
+        return 0;
+    QByteArray chunk = p_cmd_sender->readRaw((int)max);
+    if (chunk.isEmpty())
+        return 0;
+    memcpy(data, chunk.constData(), chunk.size());
+    return chunk.size();
+}
+#else
 #include "../interface/SerialInterface.h"
+#endif
 
 
 #define htons                   qToBigEndian

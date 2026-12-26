@@ -7,6 +7,8 @@
 #include <QMessageBox>
 #include <QElapsedTimer>
 #include <QQueue>
+#include <QMenu>
+#include <QLayout>
 
 #include "PlotterWidget.h"
 #include "ui_qt_win_snail.h"
@@ -139,6 +141,7 @@ protected:
     void loadSettings(void);
  ////   void verify_data(void);
     QString ComPortName;
+  ///  bool use_grbl;
 
 protected:
     QTimer* p_ReqTimer;
@@ -171,8 +174,11 @@ private:
     QAction* actionNew_file;
     QAction* actionCandle;
     QAction* separatorAction;
+    QMenu* m_menuFile;
+    QMenu* m_menuHelp;
 public:
     mot_param_t mot_param;
+    bool use_grbl;
 
 private:
     QStringList recentFiles;
@@ -228,6 +234,28 @@ private slots:
     void slot_butt_grid();
     void slot_butt_pnt();
     void slot_butt_candle();
+    void enterCandleMode();
+    void leaveCandleMode();
+    void layoutCandleMode();
+    void mergeCandleMenus();
+    void unmergeCandleMenus();
+    void placeCandleConnect();
+    void restoreCandleConnect();
+    void setCanConnectedBlocking(bool on);
+    void syncCandlePortName();
+    bool candleSerialOpen();
+    void openCandleSharedPort();
+    void closeCandleSharedPort();
+    void syncCandleReqTimer();
+    void showSharedConnectButton(bool connected);
+    void placeCandleLimits();
+    void restoreCandleLimits();
+    void placeCandleState();
+    void restoreCandleState();
+    void placeCandleControl();
+    void restoreCandleControl();
+    void setCandleUnusedVisible(bool visible);
+    void ensureMainSplitter();
     void openRecentFile();
     bool save();
     bool saveFile(const QString& fileName);
@@ -309,7 +337,20 @@ protected:
     void mousePressEvent(QMouseEvent* event);
     QThread* pMotorThread;
     Cmotor_wrk* p_motor_wrk;
-    class frmMain* m_candle;
+    class CandleMain* m_candle;
+    bool m_candleMode;
+    bool m_useGrblIni;
+    int m_candleQueryElapsedMs;
+    QWidget* m_candleHost;
+    int m_candleConsoleMinHeight;
+    QList<int> m_splitSizes;
+    QList<QWidget*> m_jogHidden;
+    QList<QWidget*> m_candleSideHidden;
+    QList<QAction*> m_candleMenuAdded;
+    QMenu* m_candleEdit;
+    QMenu* m_candleMachine;
+    QWidget* m_candleConn;
+    QLayout* m_candleConnRow;
 
 protected slots:
     void on_clr();

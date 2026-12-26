@@ -1,5 +1,7 @@
 #include <QThread>
 #include <QDebug>
+#include <QMetaObject>
+#include <cstring>
 #include "cmd_sender.h"
 
 ////extern void addfcs16( unsigned char *cp, int len );
@@ -7,12 +9,14 @@
 extern QElapsedTimer el_timer;
 extern int	el_time;
 
-CcmdSender::CcmdSender(bool* data_ready, can_message_t* rsv_msg, dev_state_t* dev_state) :
+CcmdSender::CcmdSender(bool* data_ready, can_message_t* rsv_msg, dev_state_t* dev_state, bool* use_grbl) :
            QObject(0),
 	       p_data_ready(data_ready),
+	      p_use_grbl(use_grbl),
 	       p_rsv_msg(rsv_msg),
 	       p_dev_state(dev_state),
 		   m_isConnected(false),
+		   m_rawMode(false),
 	       wait_ans(false),
 		   COM_port_name("COM16")
 {
@@ -41,6 +45,10 @@ return rez;
 qint32 tst_coord = 0;
 void CcmdSender::handleRead()
 {
+	if (m_rawMode) {
+		pullRaw();
+		return;
+	}
 	can_message_t t_can_message;
 	if (!wait_ans)
 ///	if (1)
@@ -132,6 +140,188 @@ bool CcmdSender::isConnected() const
 {
     return m_isConnected;
 }
+bool CcmdSender::isRawOpen() const
+{
+	if (thread() != QThread::currentThread()) {
+		bool ok = false;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_rawOpen", Qt::BlockingQueuedConnection, Q_RETURN_ARG(bool, ok));
+		return ok;
+	}
+	return m_rawMode && m_pSerialPort && m_pSerialPort->isOpen();
+}
+void CcmdSender::pullRaw()
+{
+	if (!m_pSerialPort || !m_pSerialPort->isOpen())
+		return;
+	if (m_pSerialPort->bytesAvailable() > 0)
+		m_rawBuffer.append(m_pSerialPort->readAll());
+}
+bool CcmdSender::openRaw(const QString& port, int baud)
+{
+	if (thread() != QThread::currentThread()) {
+		bool ok = false;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_openRaw", Qt::BlockingQueuedConnection,
+			Q_RETURN_ARG(bool, ok), Q_ARG(QString, port), Q_ARG(int, baud));
+		return ok;
+	}
+	m_rawMode = false;
+	m_rawBuffer.clear();
+	if (m_pSerialPort->isOpen())
+		m_pSerialPort->close();
+	m_isConnected = false;
+	COM_port_name = port;
+	m_pSerialPort->setPortName(port);
+	m_pSerialPort->setBaudRate(baud);
+	m_pSerialPort->setDataBits(QSerialPort::Data8);
+	m_pSerialPort->setParity(QSerialPort::NoParity);
+	m_pSerialPort->setStopBits(QSerialPort::OneStop);
+	m_pSerialPort->setFlowControl(QSerialPort::NoFlowControl);
+	if (!m_pSerialPort->open(QSerialPort::ReadWrite))
+		return false;
+	m_rawMode = true;
+	return true;
+}
+void CcmdSender::closeRaw()
+{
+	if (thread() != QThread::currentThread()) {
+		QMetaObject::invokeMethod(this, "sl_closeRaw", Qt::BlockingQueuedConnection);
+		return;
+	}
+	m_rawMode = false;
+	m_rawBuffer.clear();
+	if (m_pSerialPort->isOpen())
+		m_pSerialPort->close();
+	m_isConnected = false;
+}
+void CcmdSender::clearRaw()
+{
+	if (thread() != QThread::currentThread()) {
+		QMetaObject::invokeMethod(this, "sl_clearRaw", Qt::BlockingQueuedConnection);
+		return;
+	}
+	m_rawBuffer.clear();
+	if (m_pSerialPort->isOpen())
+		m_pSerialPort->clear();
+}
+QString CcmdSender::portError() const
+{
+	if (thread() != QThread::currentThread()) {
+		QString err;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_portError", Qt::BlockingQueuedConnection, Q_RETURN_ARG(QString, err));
+		return err;
+	}
+	return m_pSerialPort ? m_pSerialPort->errorString() : QString();
+}
+qint64 CcmdSender::writeRaw(const QByteArray& data)
+{
+	if (thread() != QThread::currentThread()) {
+		qint64 written = -1;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_writeRaw", Qt::BlockingQueuedConnection,
+			Q_RETURN_ARG(qint64, written), Q_ARG(QByteArray, data));
+		return written;
+	}
+	if (!isRawOpen())
+		return -1;
+	qint64 written = m_pSerialPort->write(data);
+	m_pSerialPort->waitForBytesWritten(WRITE_WAIT_DELAY);
+	return written;
+}
+qint64 CcmdSender::writeRaw(const char* data, qint64 len)
+{
+	return writeRaw(QByteArray(data, (int)len));
+}
+bool CcmdSender::canReadLineRaw()
+{
+	if (thread() != QThread::currentThread()) {
+		bool ok = false;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_canReadLine", Qt::BlockingQueuedConnection, Q_RETURN_ARG(bool, ok));
+		return ok;
+	}
+	pullRaw();
+	return m_rawBuffer.contains('\n');
+}
+qint64 CcmdSender::bytesAvailableRaw()
+{
+	if (thread() != QThread::currentThread()) {
+		qint64 n = 0;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_bytesAvailable", Qt::BlockingQueuedConnection, Q_RETURN_ARG(qint64, n));
+		return n;
+	}
+	pullRaw();
+	return m_rawBuffer.size();
+}
+QByteArray CcmdSender::readLineRaw()
+{
+	if (thread() != QThread::currentThread()) {
+		QByteArray line;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_readLineRaw", Qt::BlockingQueuedConnection, Q_RETURN_ARG(QByteArray, line));
+		return line;
+	}
+	pullRaw();
+	int idx = m_rawBuffer.indexOf('\n');
+	if (idx < 0)
+		return QByteArray();
+	QByteArray line = m_rawBuffer.left(idx + 1);
+	m_rawBuffer.remove(0, idx + 1);
+	return line;
+}
+QByteArray CcmdSender::readRaw(int max)
+{
+	if (thread() != QThread::currentThread()) {
+		QByteArray chunk;
+		QMetaObject::invokeMethod(const_cast<CcmdSender*>(this), "sl_readRaw", Qt::BlockingQueuedConnection,
+			Q_RETURN_ARG(QByteArray, chunk), Q_ARG(int, max));
+		return chunk;
+	}
+	pullRaw();
+	if (max <= 0 || m_rawBuffer.isEmpty())
+		return QByteArray();
+	if (max > m_rawBuffer.size())
+		max = m_rawBuffer.size();
+	QByteArray data = m_rawBuffer.left(max);
+	m_rawBuffer.remove(0, max);
+	return data;
+}
+bool CcmdSender::sl_openRaw(QString port, int baud)
+{
+	return openRaw(port, baud);
+}
+void CcmdSender::sl_closeRaw()
+{
+	closeRaw();
+}
+bool CcmdSender::sl_rawOpen()
+{
+	return isRawOpen();
+}
+void CcmdSender::sl_clearRaw()
+{
+	clearRaw();
+}
+QString CcmdSender::sl_portError()
+{
+	return portError();
+}
+qint64 CcmdSender::sl_writeRaw(QByteArray data)
+{
+	return writeRaw(data);
+}
+bool CcmdSender::sl_canReadLine()
+{
+	return canReadLineRaw();
+}
+qint64 CcmdSender::sl_bytesAvailable()
+{
+	return bytesAvailableRaw();
+}
+QByteArray CcmdSender::sl_readLineRaw()
+{
+	return readLineRaw();
+}
+QByteArray CcmdSender::sl_readRaw(int max)
+{
+	return readRaw(max);
+}
 bool CcmdSender::Res(char *res_data)
 {
 if ( (res_data == 0))
@@ -183,6 +373,8 @@ m_pSerialPort->setFlowControl(QSerialPort::NoFlowControl);
 }
 void CcmdSender::disconnectToDev()
 {
+m_rawMode = false;
+m_rawBuffer.clear();
 m_pSerialPort->close();
 m_isConnected=false;
 }
@@ -190,19 +382,30 @@ m_isConnected=false;
 void CcmdSender::connectToDev()
 {
 config_port();
+m_rawMode = false;
+m_rawBuffer.clear();
 m_isConnected = false;
+if (m_pSerialPort->isOpen())
+	m_pSerialPort->close();
 bool tmp_rez = false;
 if (!m_pSerialPort->open(QSerialPort::ReadWrite))
      return;
+
 	tmp_rez = getVers(vers);
-	if (!tmp_rez)
+	if (!tmp_rez) {
+		m_pSerialPort->close();
 		return;
-	tmp_rez = setBaudRate(DEFAULT_CAN_BR);
-	if (!tmp_rez)
+	}
+	tmp_rez = setCanBaudRate(DEFAULT_CAN_BR);
+	if (!tmp_rez) {
+		m_pSerialPort->close();
 		return;
+	}
 	tmp_rez = canOpen();
-	if (!tmp_rez)
+	if (!tmp_rez) {
+		m_pSerialPort->close();
 		return;
+	}
 m_isConnected = true;
  }
 bool CcmdSender::getVers(char *vers) 
@@ -392,7 +595,7 @@ const char* slcan_get_baud_string(quint32 bps) {
 	return 0;
 }
 
-bool CcmdSender::setBaudRate(quint32 bps)
+bool CcmdSender::setCanBaudRate(quint32 bps)
 {
 	char snd_dat[16];
 	char rsv_dat[MAX_BUFF_SIZE] = { 0 };
@@ -430,6 +633,7 @@ void CcmdSender::sl_set_com_name(QString name)
 {
 	COM_port_name = name;
 }
+
 /*
 void CcmdSender::SlSendCmd(can_message_t* msg)
 {

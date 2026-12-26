@@ -18,20 +18,24 @@
 */
 #include <QScrollBar>
 
-#include "frmmain.h"
-#include "ui_frmmain.h"
+#include "candlemain.h"
+#include "ui_candlemain.h"
 
+#ifdef QT_WIN_SNAIL
+#include "candle_port_if.h"
+#else
 #include "interface/SerialInterface.h"
+#endif
 #include "GrIP/GrIP.h"
 
 
 
-bool frmMain::keyIsMovement(int key)
+bool CandleMain::keyIsMovement(int key)
 {
     return key == Qt::Key_4 || key == Qt::Key_6 || key == Qt::Key_8 || key == Qt::Key_2 || key == Qt::Key_9 || key == Qt::Key_3;
 }
 
-void frmMain::on_grpJog_toggled(bool checked)
+void CandleMain::on_grpJog_toggled(bool checked)
 {
     updateJogTitle();
     updateLayouts();
@@ -39,7 +43,7 @@ void frmMain::on_grpJog_toggled(bool checked)
     ui->widgetJog->setVisible(checked);
 }
 
-void frmMain::on_chkKeyboardControl_toggled(bool checked)
+void CandleMain::on_chkKeyboardControl_toggled(bool checked)
 {
     ui->grpJog->setProperty("overrided", checked);
     style()->unpolish(ui->grpJog);
@@ -67,7 +71,7 @@ void frmMain::on_chkKeyboardControl_toggled(bool checked)
     updateControlsState();
 }
 
-void frmMain::updateJogTitle()
+void CandleMain::updateJogTitle()
 {
     if (ui->grpJog->isChecked() || !ui->chkKeyboardControl->isChecked())
     {
@@ -79,7 +83,7 @@ void frmMain::updateJogTitle()
     }
 }
 
-void frmMain::jogStep()
+void CandleMain::jogStep()
 {
     if (m_jogVector.length() == 0)
         return;
@@ -114,79 +118,79 @@ void frmMain::jogStep()
     }
 }
 
-void frmMain::on_cmdYPlus_pressed()
+void CandleMain::on_cmdYPlus_pressed()
 {
     m_jogVector += QVector3D(0, 1, 0);
     jogStep();
 }
 
-void frmMain::on_cmdYPlus_released()
+void CandleMain::on_cmdYPlus_released()
 {
     m_jogVector -= QVector3D(0, 1, 0);
     jogStep();
 }
 
-void frmMain::on_cmdYMinus_pressed()
+void CandleMain::on_cmdYMinus_pressed()
 {
     m_jogVector += QVector3D(0, -1, 0);
     jogStep();
 }
 
-void frmMain::on_cmdYMinus_released()
+void CandleMain::on_cmdYMinus_released()
 {
     m_jogVector -= QVector3D(0, -1, 0);
     jogStep();
 }
 
-void frmMain::on_cmdXPlus_pressed()
+void CandleMain::on_cmdXPlus_pressed()
 {
     m_jogVector += QVector3D(1, 0, 0);
     jogStep();
 }
 
-void frmMain::on_cmdXPlus_released()
+void CandleMain::on_cmdXPlus_released()
 {
     m_jogVector -= QVector3D(1, 0, 0);
     jogStep();
 }
 
-void frmMain::on_cmdXMinus_pressed()
+void CandleMain::on_cmdXMinus_pressed()
 {
     m_jogVector += QVector3D(-1, 0, 0);
     jogStep();
 }
 
-void frmMain::on_cmdXMinus_released()
+void CandleMain::on_cmdXMinus_released()
 {
     m_jogVector -= QVector3D(-1, 0, 0);
     jogStep();
 }
 
-void frmMain::on_cmdZPlus_pressed()
+void CandleMain::on_cmdZPlus_pressed()
 {
     m_jogVector += QVector3D(0, 0, 1);
     jogStep();
 }
 
-void frmMain::on_cmdZPlus_released()
+void CandleMain::on_cmdZPlus_released()
 {
     m_jogVector -= QVector3D(0, 0, 1);
     jogStep();
 }
 
-void frmMain::on_cmdZMinus_pressed()
+void CandleMain::on_cmdZMinus_pressed()
 {
     m_jogVector += QVector3D(0, 0, -1);
     jogStep();
 }
 
-void frmMain::on_cmdZMinus_released()
+void CandleMain::on_cmdZMinus_released()
 {
     m_jogVector -= QVector3D(0, 0, -1);
     jogStep();
 }
 
-void frmMain::on_cmdStop_clicked()
+void CandleMain::on_cmdStop_clicked()
 {
     m_CommandQueueList.clear();
     mCommandsWait.clear();

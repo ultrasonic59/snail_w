@@ -21,21 +21,42 @@
 #include <QScrollBar>
 #include <QThread>
 
-#include "frmmain.h"
-#include "ui_frmmain.h"
+#include "candlemain.h"
+#include "ui_candlemain.h"
 
+#ifdef QT_WIN_SNAIL
+#include "candle_port_if.h"
+#else
 #include "interface/SerialInterface.h"
+#endif
 #include "GrIP/GrIP.h"
 
 #define _CRT_SECURE_NO_WARNINGS 1
 
 
-void frmMain::applyLimitSwitches(const QString &data)
+void CandleMain::setLimitSwitchesUnknown()
+{
+    static const char *names[6] = { "X0", "X1", "Y0", "Y1", "Z0", "Z1" };
+
+    m_limitStatusValid = false;
+    for (int i = 0; i < 6; i++) {
+        QLabel *lbl = m_limSw[i];
+
+        if (!lbl) {
+            continue;
+        }
+        lbl->setText(QString("%1 -").arg(names[i]));
+        lbl->setStyleSheet("QLabel { background-color: #eeeeee; color: #666666; border: 1px solid #bbbbbb; }");
+    }
+}
+
+void CandleMain::applyLimitSwitches(const QString &data)
 {
     static const char *names[6] = { "X0", "X1", "Y0", "Y1", "Z0", "Z1" };
     static QRegExp rx("Cn:X([01])([01])Y([01])([01])Z([01])([01])");
 
-    if (rx.indexIn(data) == -1) {
+    if (!SerialIf_IsOpen() || rx.indexIn(data) == -1) {
+        setLimitSwitchesUnknown();
         return;
     }
     for (int i = 0; i < 6; i++) {
@@ -52,9 +73,11 @@ void frmMain::applyLimitSwitches(const QString &data)
             lbl->setStyleSheet("QLabel { background-color: #c8e6c9; color: #1b5e20; border: 1px solid #81c784; }");
         }
     }
+    m_limitStatusValid = true;
+    m_limitStatusAge.restart();
 }
 
-void frmMain::applyStatusPosition(const QString &data)
+void CandleMain::applyStatusPosition(const QString &data)
 {
     static QVector3D workOffset;
 
@@ -101,12 +124,12 @@ void frmMain::applyStatusPosition(const QString &data)
     ui->txtMPosX->setText(QString::number(mx, 'f', prec));
     ui->txtMPosY->setText(QString::number(my, 'f', prec));
     ui->txtMPosZ->setText(QString::number(mz, 'f', prec));
-    ui->txtWPosX->display(QString::number(wx, 'f', prec));
-    ui->txtWPosY->display(QString::number(wy, 'f', prec));
-    ui->txtWPosZ->display(QString::number(wz, 'f', prec));
+    ui->txtWPosX->setText(QString::number(wx, 'f', prec));
+    ui->txtWPosY->setText(QString::number(wy, 'f', prec));
+    ui->txtWPosZ->setText(QString::number(wz, 'f', prec));
 }
 
-void frmMain::ProcessGRBL1_1()
+void CandleMain::ProcessGRBL1_1()
 {
     while(SerialIf_CanReadLine())
     {
@@ -118,12 +141,15 @@ void frmMain::ProcessGRBL1_1()
         if(m_reseting)
         {
             qDebug() << "reseting filter:" << data;
+#ifdef QT_WIN_SNAIL
+            ui->txtConsole->appendPlainText(QString("reseting filter: \"%1\"").arg(data));
+#endif
             if (!DataIsReset(data))
                 continue;
             else
             {
                 m_reseting = false;
-                m_timerStateQuery.setInterval(m_settings->queryStateTime());
+                setStateQueryInterval(m_settings->queryStateTime());
             }
         }
 
@@ -206,14 +232,14 @@ void frmMain::ProcessGRBL1_1()
 
                     qApp->beep();
 
-                    m_timerStateQuery.stop();
+                    stopStateQuery();
                     m_timerSpindleUpdate.stop();
 
                     QMessageBox::information(this, qApp->applicationDisplayName(), tr("Job done.\nTime elapsed: %1").arg(ui->glwVisualizer->spendTime().toString("hh:mm:ss")));
 
-                    m_timerStateQuery.setInterval(m_settings->queryStateTime());
+                    setStateQueryInterval(m_settings->queryStateTime());
                     m_timerSpindleUpdate.start();
-                    m_timerStateQuery.start();
+                    startStateQuery();
                 }
 
                 // Store status
@@ -266,7 +292,7 @@ void frmMain::ProcessGRBL1_1()
             QVector3D toolPosition;
             if(!(status == CHECK && m_fileProcessedCommandIndex < m_currentModel->rowCount() - 1))
             {
-                toolPosition = QVector3D(toMetric(ui->txtWPosX->value()), toMetric(ui->txtWPosY->value()), toMetric(ui->txtWPosZ->value()));
+                toolPosition = QVector3D(toMetric(ui->txtWPosX->text().toDouble()), toMetric(ui->txtWPosY->text().toDouble()), toMetric(ui->txtWPosZ->text().toDouble()));
 
                 m_toolDrawer.setToolPosition(m_codeDrawer->getIgnoreZ() ? QVector3D(toolPosition.x(), toolPosition.y(), 0) : toolPosition);
             }
@@ -564,6 +590,9 @@ void frmMain::ProcessGRBL1_1()
                         m_resetCompleted = true;
                         m_updateParserStatus = true;
                         qDebug() << "Reset complete";
+#ifdef QT_WIN_SNAIL
+                        ui->txtConsole->appendPlainText("Reset complete");
+#endif
                     }
 
                     // Clear command buffer on "M2" & "M30" command (old firmwares)
@@ -617,7 +646,7 @@ void frmMain::ProcessGRBL1_1()
                     // Change state query time on check mode on
                     if (ca.command.contains(QRegExp("$[cC]")))
                     {
-                        m_timerStateQuery.setInterval(response.contains("Enable") ? 1000 : m_settings->queryStateTime());
+                        setStateQueryInterval(response.contains("Enable") ? 1000 : m_settings->queryStateTime());
                     }
 
                     // Add response to console
@@ -865,7 +894,7 @@ void frmMain::ProcessGRBL1_1()
 }
 
 
-void frmMain::ProcessGRBL_ETH(QString data)
+void CandleMain::ProcessGRBL_ETH(QString data)
 {
     //while(SerialIf_CanReadLine())
     {
@@ -877,12 +906,15 @@ void frmMain::ProcessGRBL_ETH(QString data)
         if(m_reseting)
         {
             qDebug() << "reseting filter:" << data;
+#ifdef QT_WIN_SNAIL
+            ui->txtConsole->appendPlainText(QString("reseting filter: \"%1\"").arg(data));
+#endif
             if (!DataIsReset(data))
                 return;
             else
             {
                 m_reseting = false;
-                m_timerStateQuery.setInterval(m_settings->queryStateTime());
+                setStateQueryInterval(m_settings->queryStateTime());
             }
         }
 
@@ -965,14 +997,14 @@ void frmMain::ProcessGRBL_ETH(QString data)
 
                     qApp->beep();
 
-                    m_timerStateQuery.stop();
+                    stopStateQuery();
                     m_timerSpindleUpdate.stop();
 
                     QMessageBox::information(this, qApp->applicationDisplayName(), tr("Job done.\nTime elapsed: %1").arg(ui->glwVisualizer->spendTime().toString("hh:mm:ss")));
 
-                    m_timerStateQuery.setInterval(m_settings->queryStateTime());
+                    setStateQueryInterval(m_settings->queryStateTime());
                     m_timerSpindleUpdate.start();
-                    m_timerStateQuery.start();
+                    startStateQuery();
                 }
 
                 // Store status
@@ -1025,7 +1057,7 @@ void frmMain::ProcessGRBL_ETH(QString data)
             QVector3D toolPosition;
             if(!(status == CHECK && m_fileProcessedCommandIndex < m_currentModel->rowCount() - 1))
             {
-                toolPosition = QVector3D(toMetric(ui->txtWPosX->value()), toMetric(ui->txtWPosY->value()), toMetric(ui->txtWPosZ->value()));
+                toolPosition = QVector3D(toMetric(ui->txtWPosX->text().toDouble()), toMetric(ui->txtWPosY->text().toDouble()), toMetric(ui->txtWPosZ->text().toDouble()));
 
                 m_toolDrawer.setToolPosition(m_codeDrawer->getIgnoreZ() ? QVector3D(toolPosition.x(), toolPosition.y(), 0) : toolPosition);
             }
@@ -1324,6 +1356,9 @@ void frmMain::ProcessGRBL_ETH(QString data)
                         m_resetCompleted = true;
                         m_updateParserStatus = true;
                         qDebug() << "Reset complete";
+#ifdef QT_WIN_SNAIL
+                        ui->txtConsole->appendPlainText("Reset complete");
+#endif
                     }
 
                     // Clear command buffer on "M2" & "M30" command (old firmwares)
@@ -1377,7 +1412,7 @@ void frmMain::ProcessGRBL_ETH(QString data)
                     // Change state query time on check mode on
                     if(ca.command.contains(QRegExp("$[cC]")))
                     {
-                        m_timerStateQuery.setInterval(response.contains("Enable") ? 1000 : m_settings->queryStateTime());
+                        setStateQueryInterval(response.contains("Enable") ? 1000 : m_settings->queryStateTime());
                     }
 
                     // Add response to console
@@ -1608,7 +1643,7 @@ void frmMain::ProcessGRBL_ETH(QString data)
 }
 
 
-void frmMain::ProcessGRBL2()
+void CandleMain::ProcessGRBL2()
 {
     while(SerialIf_CanReadLine())
     {
